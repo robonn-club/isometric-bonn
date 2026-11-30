@@ -3,10 +3,12 @@
 A zoomable isometric pixel-art map of Bonn, built from the state's open 3D data by fixed rules
 on one laptop. A project of [Robonn](https://robonn.de), the robotics club at Universität Bonn.
 
-**Status (2026-11-11):** Phase 0a prototype. A test area, Poppelsdorf (0.5 km² around
-Poppelsdorfer Schloss), goes end to end from download to map tiles and a comparison page with
-three looks, and all of Bonn (141 km²) is rendered at 2.8 pixels per metre in the default look. The plan,
-phases and decisions are in [`building-plan.md`](building-plan.md).
+**Status (2026-11-30):** Phase 0a. All of Bonn (141 km²) at 2.8 pixels per metre in the default
+look is live at https://robonn-club.github.io/isometric-bonn/ since 2026-11-12. A test area,
+Poppelsdorf (0.5 km² around Poppelsdorfer Schloss), goes end to end from download to map tiles and
+a comparison page with three looks, live at
+[`/poppelsdorf/`](https://robonn-club.github.io/isometric-bonn/poppelsdorf/) for the members' vote.
+The plan, phases and decisions are in [`building-plan.md`](building-plan.md).
 
 ## Run it
 
@@ -59,6 +61,12 @@ python3 -m http.server -d out/site 8000        # optional: check it at http://lo
 gh release create map-2026-11-11 out/site.tar.gz --title "Map of Bonn, 2026-11-11" --notes "First full render."
 gh workflow run pages.yml                      # deploys the latest release; -f tag=... for another
 ```
+
+`isobonn site` needs only what a render leaves behind: the tiles in `out/`, the LoD2 cache in
+`data/norm/`, the boundary in `data/dvg1/` and the one DGM1 tile under the Markt, which places
+the opening view (1.8 MB; fetched by itself if it is gone). So `data/raw/` (about 15 GB) can be
+cleared after a render, and the page can still be changed and redeployed. Rendering again needs
+the full download, which `isobonn city bonn` repeats by itself.
 
 Once per repository: Settings → Pages → Build and deployment → Source: **GitHub Actions**. The
 site then lives at https://robonn-club.github.io/isometric-bonn/: the map at the root and the

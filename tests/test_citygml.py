@@ -66,3 +66,15 @@ def test_tile_without_buildings(tmp_path):
     path.write_text('<?xml version="1.0" encoding="UTF-8"?>\n<core:CityModel xmlns:core="http://www.opengis.net/citygml/1.0"/>\n')
     r = citygml.normalise(path)
     assert r["tri"].shape == (0, 3, 3) and len(r["bld_gmlid"]) == 0
+
+
+def test_cache_serves_after_the_raw_file_is_deleted(tmp_path):
+    raw = tmp_path / "raw" / "lod2" / "LoD2_32_365_5620_1_NW.gml"
+    raw.parent.mkdir(parents=True)
+    raw.write_text(GML)
+    first = citygml.load_tile(tmp_path, raw)  # normalises and writes data/norm/...npz
+    raw.unlink()  # raw downloads cleared to save space; the cache stays
+    again = citygml.load_tile(tmp_path, raw)
+    assert first.keys() == again.keys()
+    for k in first:
+        assert np.array_equal(first[k], again[k]), k

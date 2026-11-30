@@ -171,9 +171,13 @@ def normalise(path: Path) -> dict[str, np.ndarray]:
 
 
 def load_tile(data_dir: Path, gml_path: Path) -> dict[str, np.ndarray]:
-    """Normalised triangles for one tile, cached next to the raw data."""
+    """Normalised triangles for one tile, cached next to the raw data.
+
+    The cache also serves when the raw file has been deleted to save space (it holds
+    everything the renderer reads from it); a newer raw file replaces it.
+    """
     cache = data_dir / "norm" / (gml_path.stem.lower().replace("_nw", "") + ".npz")
-    if cache.exists() and cache.stat().st_mtime >= gml_path.stat().st_mtime:
+    if cache.exists() and (not gml_path.exists() or cache.stat().st_mtime >= gml_path.stat().st_mtime):
         with np.load(cache) as z:
             return {k: z[k] for k in z.files}
     res = normalise(gml_path)

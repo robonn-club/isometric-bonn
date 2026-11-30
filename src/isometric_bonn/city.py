@@ -276,7 +276,15 @@ def label_points(area: dict, cam: Camera, data_dir: Path) -> list[dict]:
         else:
             z = None
         if z is None:
-            z = float(mosaic("dgm1", data_dir, e - 2, n - 2, e + 2, n + 2).bilinear(e, n)) + up
+            try:
+                g = mosaic("dgm1", data_dir, e - 2, n - 2, e + 2, n + 2)
+            except FileNotFoundError:
+                # data/raw was cleared after a render: fetch just the ground under this label
+                # (about 2 MB a tile), so the site can be rebuilt without the full download.
+                need = sorted({(int(a // 1000), int(b // 1000)) for a in (e - 2, e + 2) for b in (n - 2, n + 2)})
+                fetch.fetch_tiles(need, data_dir, products=("dgm1",))
+                g = mosaic("dgm1", data_dir, e - 2, n - 2, e + 2, n + 2)
+            z = float(g.bilinear(e, n)) + up
         sx, sy = cam.screen(e, n, z)
         out.append({"name": lab["name"], "x": round(float(sx) - x0), "y": round(float(sy) - y0),
                     "min": float(lab.get("min_scale", 0))})

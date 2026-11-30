@@ -141,8 +141,11 @@ def build_city_viewer(area: dict, style: dict, root: Path, out: Path, look: str 
     xs = [x for x, _ in levels[0]]
     ys = [y for _, y in levels[0]]
     bounds = [min(xs) * TILE, min(ys) * TILE, (max(xs) + 1) * TILE, (max(ys) + 1) * TILE]
-    labels = city.label_points(area, cam, data)
-    start_label = next((lab for lab in labels if lab["name"] == "Zentrum"), labels[0] if labels else None)
+    # The page is the map alone, so a label only places the opening view. Only that one is
+    # computed: it needs data around one point, so the site rebuilds without the full download.
+    labs = area.get("labels", [])
+    first = next((lab for lab in labs if lab["name"] == "Zentrum"), labs[0] if labs else None)
+    start_label = city.label_points({"labels": [first]}, cam, data)[0] if first else None
     start = {"x": start_label["x"] if start_label else (bounds[0] + bounds[2]) // 2,
              "y": start_label["y"] + 300 if start_label else (bounds[1] + bounds[3]) // 2, "scale": 0.5}
     prog = city.load_progress(out)
