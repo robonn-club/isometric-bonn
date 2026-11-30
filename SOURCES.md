@@ -33,6 +33,7 @@ conditions, so a credit is optional; the map credits Geobasis NRW anyway.
 
 - **OpenStreetMap:** not needed for the picture, which avoids ODbL duties.
 - **3D-Mesh NW:** kept for a possible AI upgrade only; its streaming host disallows robots.
+- **Basis-DLM:** planned for water, dropped on 2026-11-30; the cadastre's land use has the water.
 - **Google 3D tiles:** their terms restrict caching, offline use and derived works.
 
 ## Automated access

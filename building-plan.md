@@ -2,7 +2,8 @@
 
 Status: approved 2026-11-07. On 2026-11-11 the scope was cut to Bonn only; the NRW stages are
 dropped (their sizing is in this file's history, `daba8c0`). A Phase 0a prototype of Poppelsdorf
-exists since 2026-11-11 (see [Prototype](#prototype-2026-11-11)). Sizes marked "measured" come from
+exists since 2026-11-11 (see [Prototype](#prototype-2026-11-11)), and all of Bonn is live on GitHub
+Pages since 2026-11-12 (see [Review](#review-2026-11-30)). Sizes marked "measured" come from
 the NRW download indexes on 2026-11-07. Times and the final look are estimates until Phases 0 and 1
 test them.
 
@@ -71,7 +72,7 @@ so nothing needs reprojecting. Tile layers come as 1 km squares, such as
 | DGM1 GeoTIFF    | Bare-ground height, 1 m grid                                                     | 0.48 GB                          | zero family; to confirm (see `SOURCES.md`) |
 | nDOM50 GeoTIFF  | Height above ground, 50 cm grid: trees, bridges, anything LoD2 lacks             | 3.59 GB                          | zero; to confirm                            |
 | DOP10 JP2       | Aerial photo, 10 cm, with an infrared band: brightness, and plants versus paving | 5.61 GB                          | zero; to confirm                            |
-| Basis-DLM Shape | Water polygons                                                                   | 4.69 GB, one statewide file      | zero                                        |
+| Basis-DLM Shape | Water polygons. **Dropped 2026-11-30:** the cadastre's land use has the water     | 4.69 GB, one statewide file      | zero                                        |
 | DVG1 Shape      | City boundary                                                                    | 0.02 GB, one statewide file      | zero                                        |
 
 Bonn needs about 18 GB, which fits the 88 GB free on the laptop. Bonn's sources line up well: all
@@ -127,7 +128,7 @@ fetch > normalise > render data layers > stylise > add sprites > zoom levels > v
    - DGM1 to a terrain mesh.
    - nDOM50 to a height mesh, with LoD2 footprints and open water cut out. Bridges stay.
    - DOP10 to brightness, and to plants or paving using the infrared band.
-   - Basis-DLM water polygons to a mask.
+   - Water polygons to a mask: the cadastre's land use (Basis-DLM dropped on 2026-11-30).
    - Vertices are baked into global screen coordinates in 64-bit and snapped to 1/16 px. 32-bit floats
      can't hold UTM coordinates to better than 0.5 m, and snapping keeps a vertex's pixels identical
      whichever tile it lands in. One permanent height reference applies everywhere.
@@ -192,7 +193,7 @@ so Phase 0 starts in W46 at the earliest. Steady work would put the Bonn launch 
 | Phase                                        | Work                                                                                                                                                                                                                                                                                                                                     | Done when                                                                                                                                                                                 | Estimate      |
 | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
 | **0a. First picture**                  | Poppelsdorf, 1 km²: buildings and terrain in three looks side by side: flat material colours, photo brightness on material ramps, and a plain posterised photo as the comparison. No windows, water, trees, sprites or viewer. Kaya asks three members to draw one landmark each and asks the university's HPC team about free GPU use. | 3 of 5 members vote "game", not "GIS", for one look.                                                                                                                                      | 2–3 evenings |
-| **0b. Hard sites**                     | Altstadt, Bundesviertel with Post Tower, Kennedybrücke and Beuel, Venusberg and Kottenforst, a suburb. Add the height mesh, shadows, water and windows. Compare 2 with 1.4 px/m. Encode sample tiles to check size.                                                                                                                     | Members recognise the forest, suburb, bridge and tower. The seam test passes. One member's sprite is merged.                                                                              | 1–2 weeks    |
+| **0b. Hard sites**                     | Altstadt, Bundesviertel with Post Tower, Kennedybrücke and Beuel, Venusberg and Kottenforst, a suburb. Add the height mesh, shadows, water and windows. Encode sample tiles to check size. (1.4 px/m dropped, see Review.)                                                                                                                | Members recognise the forest, suburb, bridge and tower. The seam test passes. One member's sprite is merged.                                                                              | 1–2 weeks    |
 | **1. One district live**               | About 10 km² from Altstadt to Poppelsdorf, end to end through publish. Test the deploy first with dummy files of Bonn's projected size.                                                                                                                                                                                                 | A credited public link works on phone and laptop. KB per tile and tiles per second are measured, with all Bonn projected under 1 GB. Kaya can deploy in 15 minutes.                       | 2 weeks       |
 | **2. All Bonn**                        | City polygon from DVG1 with its edge drawn as a clear border, plus fixes from Phase 1.                                                                                                                                                                                                                                                   | Every km² reviewed by a member, with open bugs filed as issues with deep links. A rebuild from saved inputs matches tile hashes. The full deploy finishes inside Pages' 10-minute limit. | 2–3 weeks    |
 | **3. Landmarks, pins, robots, launch** | About 10 landmark sprites, Industry Map pins, robot scenes, a sprite-drawing evening.                                                                                                                                                                                                                                                    | Linked from robonn.de, with landmarks from at least 3 contributors.                                                                                                                       | 3 weeks       |
@@ -307,6 +308,35 @@ of Phases 1 and 2 and before the 0a vote, in the plan-default look:
   privacy links and the data credit are no longer on the page (credits stay in the README), the Poppelsdorf
   comparison is reachable only by its address, and Phase 3's list of places for keyboard and screen-reader
   users needs a new home. Whether a public club page may go without an Impressum link is open.
+
+## Review, 2026-11-30
+
+- **Live.** Kaya published release `map-2026-11-12` and deployed it the same morning: the map at
+  https://robonn-club.github.io/isometric-bonn/ and the comparison at `/poppelsdorf/`, the same page and
+  tiles as the local build (page and sample tiles compared). That was before the two things the plan
+  wanted first: the licences for DGM1, nDOM50, DOP10, DVG1 and the cadastre are still to confirm
+  (`SOURCES.md`), and the page has no Impressum link. Both are now questions about a public page.
+- **0b, where it stands.** The hard sites were rendered with the whole city, and the height mesh, shadows,
+  water, windows and the size check came in the detail round. Looked at in the live tiles: the Altstadt with
+  the Münster and the Namen-Jesu-Kirche, the Kennedybrücke deck, Venusberg's clinic and forest edge, the
+  Kottenforst with its ditch line, Tannenbusch. Nothing broken. Still open for 0b: members recognising
+  them, and one member's sprite.
+- **Dropped: Basis-DLM.** The cadastre's land use has replaced it since the detail round (the plan's own
+  fallback for coarse polygons), and it saves a 4.69 GB download.
+- **Dropped: the 1.4 px/m comparison.** Kaya chose more detail (2.8 px/m) after seeing 2.0, so a coarser
+  scale answers a question nobody is asking. It comes back only if Pages runs short, which it doesn't
+  (291 MB of 1 GB).
+- **Shadow reach, checked, no change.** Casters count up to `shadow_margin_m` (40 m) outside a window's
+  ground box, but the box itself spans the window's whole height range, so the real reach towards the
+  sun is at least 46 m east and 138 m south. With the sun at 152.5°/50°, every caster up to 119 m above
+  the ground it shades is always inside. Only the Post Tower (161 m in LoD2) is taller, and its shadow
+  could be cut only within about 17 m of a window's top-right corner. Checked for all 627 windows
+  against the LoD2 cache: no window cuts a shadow of any of the 124 buildings whose shadow is longer than
+  40 m. Re-check if the sun, the scale or the window size change.
+- **Raw data cleared** (2026-11-26): `data/raw/` and the decoded photo cache are gone; the LoD2 cache,
+  land use, boundary and manifest remain. The site still rebuilds (checked: same 6,029 files and
+  page), fetching the one 1.8 MB DGM1 tile under the Markt by itself. Rendering again needs the full
+  download, and the seam tests skip until then.
 
 ## Optional AI upgrade
 
