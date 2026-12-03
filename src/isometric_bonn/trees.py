@@ -4,7 +4,9 @@ nDOM50 gives the canopy as one surface. Here it is split into single crowns: cro
 local maxima of the smoothed height, and a watershed from those tops divides the canopy into
 one region per tree. Each region is then rebuilt as a dome (broadleaf) or a cone (conifer)
 from its own top height and size, so every tree gets its own shading, outline and colour.
-Trees with a clear stem below the crown get a trunk.
+The colour comes from the crown in the aerial photo: red-leaved trees (copper beeches, blood
+plums) take a copper ramp, the rest a light, middle or dark green. Trees with a clear stem
+below the crown get a trunk.
 
 Everything is computed on the global 0.5 m grid of world positions, so a crown is the same
 in every tile.
@@ -30,18 +32,35 @@ def conifer_hint(lu, px, forest_classes, conifer_cls, mixed_cls):
     return hint.astype(np.float32)
 
 
-def crowns(tree_h, veg, hint, e0, n0, res, cfg):
+# Colour variants of a crown (canopy_surface stores conifer * 4 + variant).
+GREEN, LIGHT, DARK, COPPER = 0, 1, 2, 3
+
+
+def crown_variant(rgb, conifer, cfg):
+    """Each crown's colour variant from its mean photo colour (n, 3): copper where red is
+    near green (red-leaved trees; green leaves have red at about 0.72 of green), else light,
+    middle or dark green by brightness. Fixed thresholds, so a crown gets the same colour in
+    every window. Conifers are never copper."""
+    r, g, b = (np.asarray(rgb, np.float64)[:, i] for i in range(3))
+    luma = 0.299 * r + 0.587 * g + 0.114 * b
+    v = np.where(luma > cfg["crown_light_luma"], LIGHT, np.where(luma < cfg["crown_dark_luma"], DARK, GREEN))
+    copper = (r / np.maximum(g, 1.0) > cfg["crown_copper_ratio"]) & ~np.asarray(conifer, bool)
+    return np.where(copper, COPPER, v).astype(np.int64)
+
+
+def crowns(tree_h, veg, hint, e0, n0, res, cfg, photo=None):
     """See _crowns; averages over crown labels emptied as fragments are NaN and zeroed there."""
     with np.errstate(invalid="ignore", divide="ignore"):
-        return _crowns(tree_h, veg, hint, e0, n0, res, cfg)
+        return _crowns(tree_h, veg, hint, e0, n0, res, cfg, photo)
 
 
-def _crowns(tree_h, veg, hint, e0, n0, res, cfg):
+def _crowns(tree_h, veg, hint, e0, n0, res, cfg, photo=None):
     """Segment the canopy into crowns and rebuild their surface.
 
     Returns the rebuilt height above ground per cell (0 outside crowns), the crown label per
     cell (0 outside), and per crown: conifer flag, colour variant, top, base, and peak
-    position (row, col) and radius in cells.
+    position (row, col) and radius in cells. `photo` is the aerial photo on the same grid
+    (rows, cols, >= 3 bands); without it the variant is a stable pick by position.
     """
     hs = ndimage.gaussian_filter(tree_h, cfg["crown_peak_smooth"])
     size = int(cfg["crown_spacing_cells"])
@@ -64,10 +83,17 @@ def _crowns(tree_h, veg, hint, e0, n0, res, cfg):
     row, col = rc[:, 0], rc[:, 1]
     conifer = np.nan_to_num(np.asarray(ndimage.mean(hint, lab, idx), dtype=np.float64)) > 0.5
     base = top * np.where(conifer, cfg["conifer_base"], cfg["crown_base"])
-    # A stable colour variant per tree, from its world position.
-    e = np.round((e0 + (col + 0.5) * res) * 2).astype(np.int64)
-    nn = np.round((n0 - (row + 0.5) * res) * 2).astype(np.int64)
-    variant = np.array([zlib.crc32(f"{a},{b}".encode()) % 3 for a, b in zip(e, nn)], dtype=np.int64)
+    if photo is not None:
+        # The crown's colour in the photo: a mean over its own cells only, so it doesn't
+        # depend on the window.
+        rgb = np.stack([np.nan_to_num(np.asarray(ndimage.mean(photo[..., i].astype(np.float64), lab, idx)))
+                        for i in range(3)], 1)
+        variant = crown_variant(rgb, conifer, cfg)
+    else:
+        # A stable colour variant per tree, from its world position.
+        e = np.round((e0 + (col + 0.5) * res) * 2).astype(np.int64)
+        nn = np.round((n0 - (row + 0.5) * res) * 2).astype(np.int64)
+        variant = np.array([zlib.crc32(f"{a},{b}".encode()) % 3 for a, b in zip(e, nn)], dtype=np.int64)
 
     # Shape each crown from its own outline: height rises with the distance from the crown's
     # edge (where it meets another crown or open ground), so a crown fills its region as a

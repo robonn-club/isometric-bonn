@@ -1,0 +1,9 @@
+# Test area: Dottendorf at the Südfriedhof, the scene of the city's "Bonn in 3D" print that
+# prompted the tree-colour, wall-colour and dormer round (2026-12). Its terraced cemetery rows,
+# the street of villas and flats in front of it, copper beeches in the gardens.
+name: dottendorf
+title: Dottendorf
+center: [367282, 5618700]   # EPSG:25832 metres; snapped to 512 px tiles
+size_px: [2560, 1536]       # 5 x 3 map tiles, about 0.5 km2 of ground at 2.8 px/m
+
+labels: []

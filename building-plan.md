@@ -338,6 +338,32 @@ of Phases 1 and 2 and before the 0a vote, in the plan-default look:
   page), fetching the one 1.8 MB DGM1 tile under the Markt by itself. Rendering again needs the full
   download, and the seam tests skip until then.
 
+## Review, 2026-12-03: the city's 3D view
+
+Kaya brought a print of Dottendorf from the city's viewer "Bonn in 3D" (3d.bonn.de). Its data
+can't be used: the viewer only streams it, nothing is downloadable, and the only licence note is
+"© Bundesstadt Bonn" (see `SOURCES.md`). It is a reference only. Kaya decided not to ask the city
+for the data for now. Next to our map at the Südfriedhof, the print showed three things we drew
+wrong, and Kaya picked all three:
+
+- **Tree colours.** Copper beeches were green, since every crown took a random shade. Now a
+  crown's mean colour in the photo decides it. Red at least 0.86 of green makes a copper
+  crown: green leaves sit at about 0.72, and copper beeches and blood plums above 0.86 (measured
+  in Dottendorf and Poppelsdorf). The rest are light, middle or dark green by brightness, with
+  fixed limits, so windows agree.
+- **Wall colours.** Most houses in the print are white or cream render, with some clinker.
+  `home_tints` now favours white and cream (six of ten picks) and has a new brick tint.
+- **Dormers.** LoD2 has none. `dormers.py` finds them in nDOM50, the way `churches.py` finds
+  towers. A dormer is a rise of 0.8 to 3.5 m over a sloping roof face, covering 2 to 20 m², that
+  is not a plant. It becomes a box that stays inside its face and below the ridge, facing down
+  the slope, with one window. Tables are built per LoD2 tile and cached in `data/norm/dormers/`.
+  The city has **54,255 dormers** on 234 tiles, which took 253 s to find.
+- **Re-render** (2026-12-03): data downloaded again (13 GB in `data/raw/`), 627 windows,
+  3.09 CPU hours (2.87 before). All tests pass, including both seam tests on real data. The tiles
+  and site keep their size: 4,405 full-size tiles, a 286 MB archive and 6,029 files. The
+  previous render is kept in `out/bonn-2.8px-2026-11-12/`.
+- **Test area** `areas/dottendorf.yaml`: the print's scene, for side-by-side checks.
+
 ## Optional AI upgrade
 
 Starts only when a free GPU is confirmed, ideally with at least 24 GB (one LoRA trainer lists that for the base Qwen

@@ -25,7 +25,7 @@ import shapely
 from scipy import ndimage
 
 from . import cars as carsmod
-from . import churches, citygml, landuse, trees
+from . import churches, citygml, dormers, landuse, trees
 from .fetch import local_file
 from .projection import SUBPIXEL, Camera, sun_vector, tile_window
 from .rasterize import rasterize
@@ -251,6 +251,11 @@ def cells_in_window(vx, vy, ox, oy, w, h, pad=2):
 
 # --- the render ------------------------------------------------------------------------------
 
+def dormer_dir(data_dir: Path) -> Path:
+    """Where the per-tile dormer tables are kept (derived from data/raw, like data/norm)."""
+    return data_dir / "norm" / "dormers"
+
+
 def build_layers(area: dict, style: dict, data_dir: Path, out_dir: Path, log=print, clip=None) -> Path:
     """Render one window's data layers to out_dir/<area name>/layers.npz.
 
@@ -278,6 +283,8 @@ def build_layers(area: dict, style: dict, data_dir: Path, out_dir: Path, log=pri
     b = load_buildings(data_dir, tiles)
     tab = churches.load(Path(area["churches"])) if area.get("churches") else churches.table(data_dir, tiles, cfg)
     b, crosses = churches.apply(b, tab)
+    # Dormers LoD2 lacks, one table per LoD2 tile (cached, so windows and areas share them).
+    b = dormers.apply(b, [(t, dormers.cached_table(data_dir, dormer_dir(data_dir), *t, cfg)) for t in tiles])
     cen = b["tri"].mean(1)
     near = (cen[:, 0] > e0) & (cen[:, 0] < e1) & (cen[:, 1] > n0) & (cen[:, 1] < n1)
     for k in ("tri", "tri_bld", "tri_kind", "tri_normal", "tri_poly"):
@@ -305,7 +312,7 @@ def build_layers(area: dict, style: dict, data_dir: Path, out_dir: Path, log=pri
     lu_polys, lu_cls = landuse.load(data_dir)
     lu = landuse.raster(lu_polys, lu_cls, ndom.e0, ndom.n0, ndom.res, ndom.data.shape)
     hint = trees.conifer_hint(lu, gpx, landuse.FOREST_CLASSES, landuse.CONIFER, landuse.MIXED)
-    crown_h, crown_lab, crown_info = trees.crowns(tree_h, veg, hint, ndom.e0, ndom.n0, ndom.res, cfg)
+    crown_h, crown_lab, crown_info = trees.crowns(tree_h, veg, hint, ndom.e0, ndom.n0, ndom.res, cfg, photo=gpx)
     ch, c_cells, c_sub = trees.canopy_surface(crown_h, crown_lab, crown_info)
     zc = ground + ch
     deck_h = np.where(np.isin(lu, [landuse.ROAD, landuse.RAIL, landuse.WATER, landuse.VERGE, landuse.PATH,
@@ -590,7 +597,7 @@ def roof_stats(b, dop, smap, cfg):
 
 def wall_coords(b, poly, tid, is_wall, we, wn, wz):
     """Metres along each wall polygon (from its left end), above its original bottom, and
-    the polygon's length."""
+    the polygon's length (negated for a dormer's front wall)."""
     wall_u = np.full(we.shape, np.nan)
     wall_h = np.full(we.shape, np.nan)
     wall_len = np.full(we.shape, np.nan)
@@ -621,5 +628,7 @@ def wall_coords(b, poly, tid, is_wall, we, wn, wz):
     hh = pz - zb[k]
     wall_u[is_wall] = np.where(ok, u, np.nan)
     wall_h[is_wall] = np.where(ok, hh, np.nan)
-    wall_len[is_wall] = np.where(ok, (u1 - u0)[k], np.nan)
+    # A dormer's front wall reports its length negated, so style.py gives it one window.
+    sign = np.where(uniq <= dormers.POLY_TOP, -1.0, 1.0)
+    wall_len[is_wall] = np.where(ok, ((u1 - u0) * sign)[k], np.nan)
     return wall_u, wall_h, wall_len

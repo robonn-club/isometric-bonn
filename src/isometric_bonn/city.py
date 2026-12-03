@@ -212,6 +212,12 @@ def run(area: dict, style: dict, ramps: dict, data_dir: Path, out_root: Path, wo
     log(f"churches: towers on {len(tab['tower_gid'])} buildings, {len(tab['cross_gid'])} crosses "
         f"({time.time() - t_c:.0f} s)")
 
+    # Dormers per LoD2 tile, before the windows, so no two workers build the same table.
+    t_d = time.time()
+    with mp.get_context("fork").Pool(workers, maxtasksperchild=4) as pool:
+        counts = pool.map(_dormer_job, [(str(data_dir), te, tn, style["render"]) for te, tn in sorted(need)])
+    log(f"dormers: {sum(counts)} on {len(counts)} LoD2 tiles ({time.time() - t_d:.0f} s)")
+
     prog = load_progress(out)
     todo = [(ox, oy) for ox, oy in wins if f"{ox}_{oy}" not in prog["done"]]
     if limit is not None:
@@ -235,6 +241,14 @@ def run(area: dict, style: dict, ramps: dict, data_dir: Path, out_root: Path, wo
             top = build_pyramid(out / "tiles" / look, log=lambda s: log(f"  {look} {s}"), keep=marks(ramps))
             log(f"{look}: pyramid of {top + 1} levels")
     return out
+
+
+def _dormer_job(job) -> int:
+    from . import dormers
+    from .scene import dormer_dir
+    data, te, tn, cfg = job
+    tab = dormers.cached_table(Path(data), dormer_dir(Path(data)), te, tn, cfg)
+    return len(tab["gid"]) // dormers.TRIS
 
 
 # --- labels ----------------------------------------------------------------------------------

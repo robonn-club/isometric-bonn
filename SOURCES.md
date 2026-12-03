@@ -35,6 +35,12 @@ conditions, so a credit is optional; the map credits Geobasis NRW anyway.
 - **3D-Mesh NW:** kept for a possible AI upgrade only; its streaming host disallows robots.
 - **Basis-DLM:** planned for water, dropped on 2026-11-30; the cadastre's land use has the water.
 - **Google 3D tiles:** their terms restrict caching, offline use and derived works.
+- **Bonn in 3D ([3d.bonn.de](https://3d.bonn.de)):** the city's textured mesh (flight of
+  2022-09-12) and oblique photos. The viewer only streams them. Neither is on opendata.bonn.de or
+  open.nrw, and no licence is given beyond "© Bundesstadt Bonn" (checked 2026-12-02). So it is a
+  reference for people (reviewing the map, drawing sprites by hand) and never an input. Its prints
+  prompted the tree-colour, wall-colour and dormer round of 2026-12. A new flight was finished on
+  2026-09-25; the city expects new aerial photos at the end of 2026 and a new model in Q1 2027.
 
 ## Automated access
 

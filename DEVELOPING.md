@@ -83,18 +83,25 @@ rendered images, so a re-render keeps them.
    cadastre's land use: road, path, square, car park, rail, water, forest (broadleaf, conifer,
    mixed), field, meadow, park, sports ground, cemetery. Trees are single crowns: tops are found in
    nDOM50 where the photo's infrared says plants, the canopy is split between them at its saddles,
-   and each crown is rebuilt as a rounded crown (or a cone for conifers) on a trunk. Car-sized
+   and each crown is rebuilt as a rounded crown (or a cone for conifers) on a trunk. Its colour
+   comes from the crown's mean colour in the photo: red-leaved trees (copper beeches, blood plums)
+   are copper, the rest light, middle or dark green by brightness. Car-sized
    blobs on roads and car parks become small cars in the photo's colour. Bridges and other raised
    structures LoD2 lacks become floating decks. LoD2 often ends a church at its nave roof, so where
    nDOM50 rises well above a church and above everything LoD2 has for it, a tower is added: a shaft
    to the measured top of its walls and a spire to the measured tip (the Münster's crossing tower,
-   the Kreuzkirche, the twin towers of the Namen-Jesu-Kirche).
+   the Kreuzkirche, the twin towers of the Namen-Jesu-Kirche). LoD2 has no dormers either: where
+   nDOM50 rises 0.8 to 3.5 m above a sloping roof face over 2 to 20 m², and the photo says it is
+   not a plant, a dormer box is added with its front facing down the slope (`dormers.py`). The
+   boxes are decided per 1 km LoD2 tile and cached in `data/norm/dormers/`, so every window
+   draws the same ones.
 3. **Render.** One fixed pixel grid for all of Bonn at 2.8 px per metre, camera at 30° looking
    north-east, rasterised in plain NumPy with exact integer edge tests, so a tile is the same
    bytes on any machine and in any window. Hard shadows use the photo's own sun.
 4. **Style.** Every pixel picks a step on a palette ramp: the photo's brightness on ground and
    low roofs, the sun on walls, roof slopes and crowns, each roof's family from the photo, walls
-   and windows (with sills) from the building's use. Roads are clean asphalt that keeps only the
+   (mostly white or cream render, some clinker, a few pastel fronts) and windows (with sills)
+   from the building's use; a dormer's front gets one window. Roads are clean asphalt that keeps only the
    photo's thin bright lines (markings, crossings, rails); ridges get a highlight, solar panels
    show in rows. Churches (church, chapel, monastery and other religious buildings in the
    cadastre's use codes) get their own look so the eye finds them: pale stone walls, tall
@@ -109,13 +116,16 @@ rendered images, so a re-render keeps them.
 ## Layout
 
 ```
-areas/          test areas (centre, size, labels)
+areas/          test areas (centre, size, labels): poppelsdorf, dottendorf, and bonn
 style/          camera, sun, colour rules (style.yaml) and the palette (palette.yaml)
 src/isometric_bonn/
   fetch.py      downloads with robots.txt, manifest       geo.py        lat/lon to EPSG:25832
   citygml.py    LoD2 to triangles, no addresses           rasters.py    DGM1, nDOM50, DOP10 grids
   projection.py camera and the global pixel grid          rasterize.py  the NumPy rasteriser
   scene.py      data layers, shadows, water               sun.py        sun from the photo's shadows
+  trees.py      single crowns and their colours           churches.py   towers LoD2 lacks, crosses
+  dormers.py    dormers LoD2 lacks                        cars.py       cars from the height model
+  landuse.py    the cadastre's land use                   city.py       all of Bonn in windows
   style.py      the three looks                           tiles.py      tiles and zoom levels
   demo.py       the comparison page                       cli.py        `isobonn`
 viewer/         page template and self-hosted fonts (SIL OFL)

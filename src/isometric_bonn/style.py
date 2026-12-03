@@ -65,6 +65,10 @@ WINDOWS = {  # storey height, sill, window height, spacing, window width (metres
 }
 
 
+DORMER_WINDOW_HALF = 0.55    # metres; half the width of a dormer's window
+DORMER_WINDOW_HEIGHT = 1.1
+
+
 def wall_kind(function: str, height: float) -> tuple[str, str | None]:
     """Wall ramp and window pattern from the ALKIS building function code."""
     group, _, num = function.partition("_")
@@ -196,7 +200,8 @@ def stylise(layers: dict, meta: dict, ramps: dict, cfg: dict, look: str = "ramp"
     else:
         lvl = 0.25 + 0.6 * light
     tsub = sub[tre].astype(np.int64)
-    tree_ramps = np.array([pal.rid("tree"), pal.rid("tree_b"), pal.rid("tree"), pal.rid("tree"),
+    # Variants (trees.py): green, light, dark (one step down), copper; conifers alike.
+    tree_ramps = np.array([pal.rid("tree"), pal.rid("tree_b"), pal.rid("tree"), pal.rid("tree_copper"),
                            pal.rid("conifer"), pal.rid("conifer"), pal.rid("conifer"), pal.rid("conifer")])
     ramp[tre] = tree_ramps[np.clip(tsub, 0, 7)]
     step[tre] = np.clip(np.floor(lvl * n_tree) - (tsub % 4 == 2), 0, n_tree - 1)
@@ -359,6 +364,13 @@ def _windows(layers, walls, pattern):
         out[m] = in_row & in_col
         hs = hh % storey
         sill_out[m] = (hs >= sill - 0.3) & (hs < sill) & (hh > 0) & in_col
+    # Dormer fronts (scene.wall_coords negates their length): one window in the middle,
+    # from just above the roof line (0.6 m above the wall's bottom) up to the dormer's top.
+    d = walls & np.isfinite(u) & np.isfinite(hgt) & np.isfinite(length) & (length < 0)
+    if d.any():
+        ll = -length[d]
+        half = np.minimum(DORMER_WINDOW_HALF, ll / 2 - 0.35)
+        out[d] = (np.abs(u[d] - ll / 2) < half) & (hgt[d] >= 0.85) & (hgt[d] < 0.85 + DORMER_WINDOW_HEIGHT)
     return out, sill_out
 
 

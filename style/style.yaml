@@ -25,6 +25,12 @@ render:
   trunk_min_radius_cells: 3 # ... if the crown is at least 1.5 m from edge to centre
   crown_min_cells: 10     # canopy pieces smaller than this (2.5 m2) are not drawn as trees
   crown_shade_smooth: 1.5 # smoothing of crown shading, in 0.5 m cells (keeps crown sides from flickering)
+  # A crown's colour from its mean colour in the photo (measured on Dottendorf and Poppelsdorf,
+  # 2026-12-02: green leaves have red at about 0.72 of green, copper beeches and blood plums
+  # above 0.86; the brightness limits are the terciles of both areas' broadleaf crowns)
+  crown_copper_ratio: 0.86 # red / green above this: a red-leaved tree
+  crown_light_luma: 86     # brighter crowns take the light green ramp
+  crown_dark_luma: 74      # darker ones one step down
   trunk_width: 0.6
   car_min_height: 1.0    # cars: blobs this high above the ground ...
   car_max_height: 2.6
@@ -51,6 +57,15 @@ render:
   cross_min_height: 8     # metres from the ground to the church's top; shrines get no cross
   cross_min_height_other: 12  # the same for religious buildings and monasteries (not churches, chapels)
   cross_complex_gap_m: 15  # church buildings this close form one complex with one cross (bell towers, monastery wings)
+  # Dormers (dormers.py): the roof boxes LoD2 lacks, from the height model
+  dormer_min_excess: 0.8  # metres above the LoD2 roof face under it ...
+  dormer_max_excess: 3.5  # ... and no more (higher is a roof LoD2 got wrong)
+  dormer_min_area: 2.0    # square metres; chimneys are smaller
+  dormer_max_area: 20.0   # larger rises are roof parts LoD2 lacks, not dormers
+  dormer_max_ndvi: 0.1    # above this the rise is a tree over the roof
+  dormer_min_slope: 15    # degrees; flat roofs keep their stairwells and machinery as LoD2 has them
+  dormer_min_front: 0.8   # metres of front wall above the roof, else it is just a bump
+  dormer_max_per_face: 6  # more on one roof face means LoD2 and the height model disagree
 
 # Colour rules (style step only; run `isobonn style <area>`).
 look:
@@ -89,4 +104,8 @@ look:
     lit: 0.1               # sun on a wall above this: lit side
     strong: 0.55
     windows: true
-    home_tints: [wall_plaster, wall_plaster, wall_white, wall_ochre, wall_rose, wall_blue]
+    # Homes: one tint per building, picked evenly from this list, so a tint listed three times
+    # is three times as common. Bonn's houses are mostly white or cream render, with some
+    # clinker and a few pastel fronts (the city's 3D view of Dottendorf, 2026-12-02).
+    home_tints: [wall_white, wall_white, wall_white, wall_plaster, wall_plaster, wall_plaster,
+                 wall_brick, wall_ochre, wall_rose, wall_blue]
