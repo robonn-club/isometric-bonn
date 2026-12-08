@@ -1,7 +1,7 @@
 # Isometric Bonn
 
 All of Bonn as isometric pixel art, drawn by fixed rules from the state's open 3D data on one
-laptop. A project of [Robonn](https://robonn.de), the robotics club at Universität Bonn.
+laptop. A project of [Robonn](https://robonn.de).
 
 ## [Open the map →](https://robonn-club.github.io/isometric-bonn/)
 
