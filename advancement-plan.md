@@ -1,0 +1,168 @@
+# Advancement plan: five rule-based stages bring Bonn level with Zürich
+
+Isometric Bonn already beats the best comparable map, Zürich, on area, accuracy and cost. It
+trails on charm and life: smooth zoom, search, night, weather and turning the view. Five
+rule-based stages close most of that gap in about 10 to 12 weeks at 10 hours a week, for €0.
+
+Status: proposed 2026-12-14, after a review of
+[Zürich, isometrisch](https://zurich.isomap.app/info/) and its sister map
+[Basel, isometrisch](https://basel.isomap.app/info/). Background and history:
+[`building-plan.md`](building-plan.md).
+
+## Zürich sets the new bar, and Bonn must answer it without AI
+
+**Situation.** Bonn has been live since 2026-11-12, and release `map-2026-12-14` is the current
+one. It covers the whole city, 141 km², drawn from measured data with no cost.
+
+**Complication.** In December 2026 Zürich and Basel showed what visitors now expect from such a
+map. Their pictures are painted by an image model, and their pages move with the sun, the weather
+and the timetable.
+
+**Question.** How does Bonn reach that level while staying at €0, CC BY 4.0 and true to the data?
+
+**Answer.** Kaya decided on 2026-12-14 to keep the map free of AI. The plan improves the viewer
+first, then adds night and weather, then paints more detail by rule. One final render then turns
+the city in 4 directions.
+
+## Bonn leads on coverage, truth and cost, and trails on life
+
+Zürich and Basel render each city's open textured 3D mesh, orthographic at 30°. A GPT Image model
+draws about 400 sample tiles, and automatic checks accept 62% of them. A small Qwen-Image LoRA
+learns the style from those samples in about 2 hours, then draws the whole city in overlapping
+blocks.
+
+| | Zürich | Basel | Bonn | Bonn is |
+|---|---|---|---|---|
+| Area | 36 km², the centre | 23.9 km² | 141 km², the whole city | ahead |
+| Ground per pixel | 12.5 cm | 25 cm (12.5 cm centre) | 36 cm (2.8 px/m) | behind |
+| Directions | 4 | 8 | 1 | behind |
+| Look | painted by an image model | painted by an image model | drawn by fixed rules | by choice |
+| Truth | "details may differ" | "details may differ" | every building measured | ahead |
+| Zoom | smooth | smooth | in steps | behind |
+| Search, deep links, share | yes | yes | no | behind |
+| Night | yes, windows guessed | yes | no | behind |
+| Weather | live | live | no | behind |
+| Trams, people, sound | simulated | simulated | no | by choice |
+| Cost | $88 | $118 | €0 | ahead |
+| Licence | non-commercial | non-commercial | CC BY 4.0 | ahead |
+| Hosting | Cloudflare, free | Cloudflare, free | GitHub Pages, free | even |
+
+The gaps that remain open are all in the viewer and in liveliness, not in the data. Each one has a
+rule-based answer that keeps the map honest. The exception is ground resolution, which this plan
+does not chase, because every doubling multiplies the tiles by 4.
+
+## Five stages close the gap, with the one large render last
+
+Each stage ships on its own. Only stage 2 needs a city re-render in today's single direction,
+about 1.5 hours; stage 4 is tested on small areas and ships with stage 5. Stage 5 renders the
+city once in four directions, following Basel's lesson: fix the camera before the large render.
+
+| Stage | What visitors get | Effort |
+|---|---|---|
+| 1. Viewer | smooth zoom, search, deep links, share | about 2 weeks |
+| 2. Night | the city at night, with real windows lit | about 2 weeks |
+| 3. Weather | rain, fog, cloud shadows and snow from DWD | about 1 week |
+| 4. Detail | shading, roof rows, hedges, window styles, ripples | about 3 weeks |
+| 5. Four directions | a compass that turns the city | 2 to 3 weeks |
+
+### Stage 1: the viewer feels like a map app
+
+A canvas renderer replaces today's page of `<img>` tiles (`viewer/city.html`, built by
+`demo.build_city_viewer`). Zoom runs smoothly through fractional scales and snaps to a whole
+pixel scale at rest, so pixels stay crisp.
+
+- **Deep links.** The address carries the view as `#e,n,zoom` in metres (EPSG:25832).
+  `Camera.screen` and `Camera.world` in `projection.py` convert it both ways.
+- **One small menu.** An icon button opens search, night (auto, day or night) and share. The map
+  stays first: no other control sits on it.
+- **Search.** A new `src/isometric_bonn/search.py` builds one static JSON file offline. It holds
+  the street names from the cadastre's land-use layer, the labels in `areas/bonn.yaml` and the
+  churches table. Addresses and parcels are never read, and search sends no request anywhere.
+- **Share.** The menu saves the current view as a PNG, with a small credit line burned in.
+- **Accessibility.** The menu also holds the plain list of places that Phase 3 asks for.
+
+### Stage 2: the night shows real windows, at no extra download
+
+The tiles use about 170 exact colours in lossless WebP, so night can be a palette swap in the
+browser. One tile set serves day and night. Zürich guesses its lit windows from the painting;
+Bonn knows where every window is.
+
+- **Twin colours.** `style.py` gains twin ramps that differ by 1 RGB step, which is invisible by
+  day. One twin marks a stable share of real windows as lit: about 35% of homes and 10% of
+  offices.
+- **Street lamps.** Bonn publishes no lamp positions that we found. A rule places lamps every
+  30 m along the road edges of the cadastre's land use. Lamp heads and the ground beneath them
+  get twin colours too.
+- **Dusk.** The viewer computes the sun's height from the date and time with an inline formula.
+  It blends from day through dusk to night, and the menu can fix either.
+- **Zoomed out.** `tiles.halve(keep=...)` keeps lit windows and lamps on the smaller levels, as it
+  already keeps the gold crosses.
+
+### Stage 3: weather comes from DWD, and visitors still talk only to us
+
+A browser request to a weather API would hand each visitor's address to a third party. Instead, a
+small repository, `robonn-club/isometric-bonn-live`, runs a scheduled GitHub Action every
+30 minutes. It reads robots.txt, then DWD's observation file for Köln/Bonn (station 10513, CC BY
+4.0), and publishes `weather.json` on its own Pages site.
+
+- **Why a separate repository.** Publishing from the map's repository would redeploy the 286 MB
+  site every 30 minutes.
+- **Effects.** A canvas layer draws rain, fog, drifting cloud shadows and snow from DWD's
+  present-weather code. The menu switches between "live" and "clear".
+- **Credit and privacy.** The credits name DWD. The privacy page gains one line, since visitors
+  fetch only from robonn-club.github.io.
+
+### Stage 4: rules paint more detail where the eye looks first
+
+These five rules add the most visible richness for their cost. Each one is tested on Poppelsdorf
+and Dottendorf, with a before-and-after crop, before any city render.
+
+- **Contact shadows.** Ground darkens for 1 to 2 px at wall bases and under eaves, from the depth
+  layer.
+- **Roof rows.** Pitched roofs get thin rows of tiles or slate along the slope.
+- **Hedges and shrubs.** Plants 0.5 to 2 m high in nDOM50 become low green masses. Today they are
+  flat ground.
+- **Window styles.** Windows follow building type and storey height, for example tall, arched
+  windows in dense Gründerzeit blocks.
+- **Rhine ripples.** Open water gets a quiet pattern instead of one flat colour.
+
+### Stage 5: one final render turns the city in four directions
+
+`Camera` in `projection.py` gains an azimuth, and `scene.py`, `city.py` and `tiles.py` write
+`tiles/<direction>/…`. The sun stays the aerial photo's sun, so shadows agree in every view. A
+compass in the menu, and the R key, turn the view around its current centre.
+
+- **Render.** Four directions take about 12 CPU hours, about 6 hours on 2 workers.
+- **Size.** Four directions make about 1.1 GB in about 24,000 files, which is over GitHub Pages'
+  1 GB guideline.
+- **Hosting check first.** Before rendering, the stage measures two answers. One is an archive
+  per direction and level, read with HTTP range requests; the other is smaller tiles. Only if
+  both fail does Kaya choose another free host.
+
+## The plan keeps what makes Bonn trustworthy
+
+- **Measured geometry.** No building, tree or window is invented by a model.
+- **Reproducible renders.** The same inputs give the same tiles, byte for byte.
+- **€0 and CC BY 4.0.** Anyone may reuse the map, including commercially.
+- **No outside requests from the page.** Weather arrives from the club's own site.
+- **The whole city.** All 141 km², not only the centre.
+
+## Four risks have early checks
+
+| Risk | Check | Response |
+|---|---|---|
+| The palette swap misses colours | compare decoded tiles with the palette in a test | store tiles as indexed PNG |
+| GitHub Pages refuses range requests | one test file before stage 5 | smaller tiles, then a host decision |
+| DWD changes its file format | the Action fails loudly and keeps the last JSON | fix the parser |
+| A stage grows the site past 1 GB | measure the site size after each stage | drop zoom levels, or stop the stage |
+
+## Sources
+
+- [Zürich, isometrisch: info](https://zurich.isomap.app/info/) and
+  [credits](https://zurich.isomap.app/info/credits.html), read 2026-12-14.
+- [Basel, isometrisch: info](https://basel.isomap.app/info/) and
+  [credits](https://basel.isomap.app/info/credits.html), read 2026-12-14.
+- [DWD legal notice](https://www.dwd.de/EN/service/legal_notice/legal_notice.html): open data
+  under CC BY 4.0.
+- [VRS GTFS timetable](https://www.opendata-oepnv.de/ht/de/organisation/verkehrsverbuende/vrs/startseite),
+  CC BY: recorded for later, not in this plan.

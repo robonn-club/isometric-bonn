@@ -5,7 +5,8 @@ dropped (their sizing is in this file's history, `daba8c0`). A Phase 0a prototyp
 exists since 2026-11-11 (see [Prototype](#prototype-2026-11-11)), and all of Bonn is live on GitHub
 Pages since 2026-11-12 (see [Review](#review-2026-11-30)). Sizes marked "measured" come from
 the NRW download indexes on 2026-11-07. Times and the final look are estimates until Phases 0 and 1
-test them.
+test them. What comes next, after the Zürich review of 2026-12-14:
+[`advancement-plan.md`](advancement-plan.md).
 
 ## Context
 
@@ -363,6 +364,9 @@ wrong, and Kaya picked all three:
   and site keep their size: 4,405 full-size tiles, a 286 MB archive and 6,029 files. The
   previous render is kept in `out/bonn-2.8px-2026-11-12/`.
 - **Test area** `areas/dottendorf.yaml`: the print's scene, for side-by-side checks.
+
+**Next:** five rule-based stages after the Zürich review, in
+[`advancement-plan.md`](advancement-plan.md).
 
 ## Optional AI upgrade
 
