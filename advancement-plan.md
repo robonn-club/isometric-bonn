@@ -72,12 +72,14 @@ A canvas renderer replaces today's page of `<img>` tiles (`viewer/city.html`, bu
 pixel scale at rest, so pixels stay crisp.
 
 - **Deep links.** The address carries the view as `#e,n,zoom` in metres (EPSG:25832).
-  `Camera.screen` and `Camera.world` in `projection.py` convert it both ways.
+  The page converts it with the formulas of `Camera.screen` and `Camera.world` in
+  `projection.py`, at 60 m above sea level.
 - **One small menu.** An icon button opens search, night (auto, day or night) and share. The map
   stays first: no other control sits on it.
 - **Search.** A new `src/isometric_bonn/search.py` builds one static JSON file offline. It holds
-  the street names from the cadastre's land-use layer, the labels in `areas/bonn.yaml` and the
-  churches table. Addresses and parcels are never read, and search sends no request anywhere.
+  the 21 districts, the street and place names of the cadastre's land-use layer, its named public
+  buildings and the labels in `areas/bonn.yaml`. Addresses and parcels are never read, and search
+  sends no request anywhere.
 - **Share.** The menu saves the current view as a PNG, with a small credit line burned in.
 - **Accessibility.** The menu also holds the plain list of places that Phase 3 asks for.
 
@@ -87,16 +89,18 @@ The tiles use about 170 exact colours in lossless WebP, so night can be a palett
 browser. One tile set serves day and night. Zürich guesses its lit windows from the painting;
 Bonn knows where every window is.
 
-- **Twin colours.** `style.py` gains twin ramps that differ by 1 RGB step, which is invisible by
-  day. One twin marks a stable share of real windows as lit: about 35% of homes and 10% of
-  offices.
+- **Twin colours.** Every palette colour has an even blue value; one step more blue marks its
+  lit twin, which is invisible by day. A stable share of real windows is lit: 35% of homes and
+  10% of offices and public buildings. The twins add no bytes at full size and about 8% at
+  half size.
 - **Street lamps.** Bonn publishes no lamp positions that we found. A rule places lamps every
-  30 m along the road edges of the cadastre's land use. Lamp heads and the ground beneath them
-  get twin colours too.
+  30 m along the road edges of the cadastre's land use. Lamp heads and the ground within 3 to
+  4.5 m of each lamp are lit twins too.
 - **Dusk.** The viewer computes the sun's height from the date and time with an inline formula.
   It blends from day through dusk to night, and the menu can fix either.
-- **Zoomed out.** `tiles.halve(keep=...)` keeps lit windows and lamps on the smaller levels, as it
-  already keeps the gold crosses.
+- **Zoomed out.** `tiles.halve` counts colours without the lit mark, so the day look stays. A block
+  is lit with the share of its lit pixels, by an ordered dither, so the city keeps its lights
+  when zoomed out.
 
 ### Stage 3: weather comes from DWD, and visitors still talk only to us
 
@@ -133,11 +137,27 @@ and Dottendorf, with a before-and-after crop, before any city render.
 compass in the menu, and the R key, turn the view around its current centre.
 
 - **Render.** Four directions take about 12 CPU hours, about 6 hours on 2 workers.
-- **Size.** Four directions make about 1.1 GB in about 24,000 files, which is over GitHub Pages'
-  1 GB guideline.
-- **Hosting check first.** Before rendering, the stage measures two answers. One is an archive
-  per direction and level, read with HTTP range requests; the other is smaller tiles. Only if
-  both fail does Kaya choose another free host.
+
+### Four directions fit on GitHub Pages if fields and forests drop their finest level
+
+The hosting test of 2026-12-14 found that bytes are the limit, not files. GitHub Pages caps a site
+at 1 GB, and four directions of today's site make about 1.15 GB. Dropping the finest level of
+tiles that show almost only plants brings them to about 0.91 GB.
+
+- **Range requests work.** The live site answered a byte range of a tile with `206 Partial
+  Content` and `Access-Control-Allow-Origin: *`. Archives read by range would therefore work.
+- **Archives don't help here.** GitHub Pages limits the site's size, not its number of files, so
+  the 24,000 files are no problem. Archives matter only on hosts with a file cap, such as
+  Cloudflare's 20,000.
+- **Re-encoding doesn't help.** Tiles are already lossless WebP at the slowest, smallest
+  setting: a fresh encode saves 3%, and indexed PNG is 21% larger.
+- **Thinning the finest level does.** Today's finest level holds 180 MB in 4,405 tiles. Of
+  these, 1,486 tiles (60 MB, 33%) are at least 90% trees, grass, fields or forest floor.
+- **The cost of thinning.** Zoomed fully in over the Kottenforst or a field, the viewer would
+  enlarge the next level twice. Buildings, streets and gardens keep full detail.
+- **Recommendation.** Render four directions and drop the finest level only where a tile is at
+  least 90% plants, for about 0.91 GB. If a direction grows past about 240 MB, Kaya chooses
+  between three directions and another free host.
 
 ## The plan keeps what makes Bonn trustworthy
 
@@ -152,7 +172,7 @@ compass in the menu, and the R key, turn the view around its current centre.
 | Risk | Check | Response |
 |---|---|---|
 | The palette swap misses colours | compare decoded tiles with the palette in a test | store tiles as indexed PNG |
-| GitHub Pages refuses range requests | one test file before stage 5 | smaller tiles, then a host decision |
+| Four directions outgrow 1 GB | measured 2026-12-14: about 1.15 GB, 0.91 GB thinned | thin plant-only tiles, then a host decision |
 | DWD changes its file format | the Action fails loudly and keeps the last JSON | fix the parser |
 | A stage grows the site past 1 GB | measure the site size after each stage | drop zoom levels, or stop the stage |
 
