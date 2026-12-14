@@ -37,12 +37,31 @@ cadastre's land use (74 MB), and renders 627 windows of 2048 × 1024 px, each wi
 that is cropped so neighbours match exactly. Ground, trees and buildings outside the boundary are left out; the boundary gets a
 dark line. Then it builds the zoom levels and a viewer. Each worker needs about 2.5 GB of memory.
 The run can stop at any time: `out/bonn/progress.json` records finished windows, and the same
-command continues. Without `--drop-layers` each window also keeps its layers (about 50 MB each),
+command continues. LoD2 and the aerial photo are read through caches (`data/norm/`,
+`data/cache/`), so a later render downloads only the tiles that have none: after the first
+render, about 4 GB of height models instead of 15 GB. Without `--drop-layers` each window also keeps its layers (about 50 MB each),
 so the whole city can be recoloured without rendering again.
 
-The city page is the map alone, filling the window, with no buttons and one small Impressum link
-in the bottom-right corner: drag to move,
-scroll or pinch (or press + and −) to zoom, double-click to zoom in, 0 shows the whole city.
+The city page is the map on one canvas, filling the window. It carries one menu button in the
+bottom-left corner and one small Impressum link in the bottom-right.
+
+- **Move and zoom.** Drag, or press the arrow keys, to move. Scroll, pinch or press + and − to
+  zoom; double-click zooms in, and 0 shows the whole city. Zoom glides through any scale and rests
+  on a whole pixel scale, so pixels stay crisp.
+- **Links.** At rest the address shows the view as `#e,n,scale`, in EPSG:25832 metres at 60 m
+  above sea level, with `,day` or `,night` when the light is fixed. Opening such a link shows
+  the same pixels.
+- **Menu.** It holds search, the light (auto, day or night), "Save picture of this view" (a PNG
+  with a credit line), a list of places by district for keyboard and screen-reader users, and
+  the data credit.
+- **Night.** On auto, the page computes the sun's height over Bonn and blends from day to night
+  while the sun sinks from 6° above the horizon to 6° below. Night is a colour swap of the same
+  tiles: `palette.json` gives each tile colour its night colour and the colour of its lit twin
+  (`src/isometric_bonn/night.py`; settings under `look.night` in `style/style.yaml`).
+
+Search reads `search.json`, which `src/isometric_bonn/search.py` builds next to the page from the
+cadastre GeoPackage and the LoD2 cache. It holds districts, streets, named places and public
+buildings: about 3,500 names in 190 KB, fetched only when the menu first opens.
 
 ## Publish on GitHub Pages
 
@@ -57,14 +76,15 @@ gh workflow run pages.yml                      # deploys the latest release; -f 
 ```
 
 `isobonn site` needs only what a render leaves behind: the tiles in `out/`, the LoD2 cache in
-`data/norm/`, the boundary in `data/dvg1/` and the one DGM1 tile under the Markt, which places
+`data/norm/`, the cadastre GeoPackage in `data/gru/` (for search), the boundary in `data/dvg1/` and
+the one DGM1 tile under the Markt, which places
 the opening view (1.8 MB; fetched by itself if it is gone). So `data/raw/` (about 15 GB) can be
 cleared after a render, and the page can still be changed and redeployed. Rendering again needs
 the full download, which `isobonn city bonn` repeats by itself.
 
 Once per repository: Settings → Pages → Build and deployment → Source: **GitHub Actions**. The
 site then lives at https://robonn-club.github.io/isometric-bonn/: the map at the root and the
-three-look comparison at `/poppelsdorf/`, which nothing links to since the map page carries only the Impressum link.
+three-look comparison at `/poppelsdorf/`, which the map page does not link.
 It loads nothing from other hosts and stays below Pages' 1 GB limit (one render is about 290 MB).
 To go back to an earlier render, run the workflow with that release's tag.
 

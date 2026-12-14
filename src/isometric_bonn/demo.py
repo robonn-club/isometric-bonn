@@ -129,8 +129,10 @@ def build_city_viewer(area: dict, style: dict, root: Path, out: Path, look: str 
     out/<area>/preview/page.html over 2048 px sheets (fewer files, for a hosted preview)."""
     import datetime as dt
 
-    from . import city
-    from .projection import TILE, Camera
+    import yaml
+
+    from . import city, night, search
+    from .projection import TILE, Camera, tile_origin
     from .tiles import pack, tile_names
 
     data = root / "data"
@@ -165,12 +167,20 @@ def build_city_viewer(area: dict, style: dict, root: Path, out: Path, look: str 
         "bounds": json.dumps(bounds),
         "start": json.dumps(start),
         "px_per_m": f"{cam.px_per_m:g}",
+        "origin": json.dumps([int(v) for v in tile_origin(cam)]),
     }
-    template = (root / "viewer" / "city.html").read_text()  # the map alone: no buttons, one Impressum link
+    template = (root / "viewer" / "city.html").read_text()  # the map, one menu button, one Impressum link
 
-    local = dict(values, tile_px=TILE, url=f"../tiles/{look}/{{z}}/{{x}}_{{y}}.webp",
-                 levels=json.dumps({str(k): [f"{x}_{y}" for x, y in v] for k, v in levels.items()}))
+    # The search index sits next to the page; the viewer fetches it when the menu first opens.
     (out / "viewer").mkdir(parents=True, exist_ok=True)
+    search.write(search.build(data, area, cam, area.get("municipality", "05314000")), out / "viewer" / "search.json")
+    # The night swap: each tile colour's night colour and lit colour (night.py).
+    ramps = yaml.safe_load((root / "style" / "palette.yaml").read_text())["ramps"]
+    swap = night.palette(ramps, style["look"]["night"])
+    (out / "viewer" / "palette.json").write_text(json.dumps(swap, separators=(",", ":")))
+    local = dict(values, tile_px=TILE, url=f"../tiles/{look}/{{z}}/{{x}}_{{y}}.webp", search_url="search.json",
+                 palette_url="palette.json",
+                 levels=json.dumps({str(k): [f"{x}_{y}" for x, y in v] for k, v in levels.items()}))
     (out / "viewer" / "index.html").write_text(_wrap(_fill(template, local)))
 
     if not pack_preview:
@@ -180,7 +190,7 @@ def build_city_viewer(area: dict, style: dict, root: Path, out: Path, look: str 
     budget = area.get("preview_mb")
     if budget:
         sheets = preview_subset(sheets, pack_dir, start, TILE * 4, float(budget))
-    prev = dict(values, tile_px=TILE * 4, url="pack/{z}/{x}_{y}.webp",
+    prev = dict(values, tile_px=TILE * 4, url="pack/{z}/{x}_{y}.webp", search_url="", palette_url="",
                 levels=json.dumps({str(k): [f"{x}_{y}" for x, y in v] for k, v in sheets.items()}))
     page = _fill(template, prev)
     (out / "preview" / "page.html").write_text(page)
@@ -217,7 +227,7 @@ def build_site(root: Path, out_root: Path, look: str = "ramp", limit_mb: float =
     """The public site, ready for GitHub Pages: out/site/ and out/site.tar.gz.
 
     index.html is the city map over the 512 px tiles in tiles/, and poppelsdorf/ holds the
-    comparison page, reached by its address only, since the map page carries no text.
+    comparison page, reached by its address only.
     Everything is relative, so the site works under any path, such as
     https://robonn-club.github.io/isometric-bonn/. The archive goes into a GitHub Release;
     .github/workflows/pages.yml deploys it. Tiles never enter git.
@@ -250,6 +260,8 @@ def build_site(root: Path, out_root: Path, look: str = "ramp", limit_mb: float =
     page = (city_out / "viewer" / "index.html").read_text()
     page = page.replace(f"../tiles/{look}/{{z}}/{{x}}_{{y}}.webp", "tiles/{z}/{x}_{y}.webp")
     (site / "index.html").write_text(page)
+    shutil.copy2(city_out / "viewer" / "search.json", site / "search.json")
+    shutil.copy2(city_out / "viewer" / "palette.json", site / "palette.json")
 
     # The Poppelsdorf comparison page, linking back to the city.
     demo = out_root / "poppelsdorf" / "demo"

@@ -1,136 +1,447 @@
 <title>Isometric Bonn</title>
 <style>
-/* Layout: the map is the whole page, edge to edge, with nothing drawn over it. The one colour
-   of our own is the ground outside the city boundary: pale Rhine grey, slate in the dark.
-   Drag, scroll, pinch, double-click and the keys (arrows, + and -, 0) move and zoom. */
+/* Layout: the map is the whole page, edge to edge, drawn on one canvas. Two small things sit on
+   it: the menu button (bottom left) and the Impressum link (bottom right). The one colour of
+   our own is the ground outside the city boundary: pale Rhine grey, slate in the dark. */
 :root {
-  --outside: #d5dee5;
+  --outside: #d5dee5; --ink: #2b3338; --panel: #f4f7f9; --line: #c3ced6; --accent: #1f5f8b;
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) { --outside: #1e2529; color-scheme: dark; }
+  :root:not([data-theme="light"]) {
+    --outside: #1e2529; --ink: #c9d2d8; --panel: #262e33; --line: #3b464d; --accent: #8cc4ea;
+    color-scheme: dark;
+  }
 }
-:root[data-theme="dark"] { --outside: #1e2529; color-scheme: dark; }
+:root[data-theme="dark"] {
+  --outside: #1e2529; --ink: #c9d2d8; --panel: #262e33; --line: #3b464d; --accent: #8cc4ea;
+  color-scheme: dark;
+}
 
 html { height: 100%; box-sizing: border-box; }
-body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; background: var(--outside); }
+*, *::before, *::after { box-sizing: inherit; }
+body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; background: var(--outside);
+       font: 14px/1.4 system-ui, sans-serif; color: var(--ink); }
 .map {
   position: relative; width: 100%; height: 100%; overflow: hidden; background: var(--outside);
-  cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none;
+  cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; isolation: isolate;
 }
 .map.dragging { cursor: grabbing; }
-.map img { position: absolute; left: 0; top: 0; max-width: none; image-rendering: pixelated; pointer-events: none; }
-/* The one text on the page: the legally required Impressum, small, in the bottom-right corner,
-   outside the map element so it never catches a drag. The map isolates its tiles' z-indices,
-   so no tile can cover the link. */
-.map { isolation: isolate; }
+.map canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+
+/* The legally required Impressum, small, in the bottom-right corner, outside the map element
+   so it never catches a drag. */
 .legal {
-  position: fixed; right: 0; bottom: 0; z-index: 1; margin: 0; padding: 2px 6px;
-  font: 11px/1.4 system-ui, sans-serif; color: #2b3338;
+  position: fixed; right: 0; bottom: 0; z-index: 2; margin: 0; padding: 2px 6px;
+  font-size: 11px; color: var(--ink);
   background: color-mix(in srgb, var(--outside) 85%, transparent); border-top-left-radius: 4px;
 }
-.legal a { color: inherit; }
-.legal a:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .legal { color: #c9d2d8; } }
-:root[data-theme="dark"] .legal { color: #c9d2d8; }
+.legal a, .panel a { color: inherit; }
+a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 1px;
+}
+
+/* The menu: one small button; everything else waits in its panel. */
+.menu-btn {
+  position: fixed; left: 10px; bottom: 10px; z-index: 3; width: 40px; height: 40px; padding: 0;
+  display: grid; place-items: center; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--panel); color: var(--ink); cursor: pointer;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.2);
+}
+.menu-btn svg { width: 20px; height: 20px; }
+.panel {
+  position: fixed; left: 10px; bottom: 58px; z-index: 3; width: min(340px, calc(100vw - 20px));
+  max-height: calc(100vh - 78px); overflow: auto; padding: 12px; border: 1px solid var(--line);
+  border-radius: 10px; background: var(--panel); box-shadow: 0 4px 16px rgb(0 0 0 / 0.25);
+}
+.panel[hidden] { display: none; }
+.panel h2 { margin: 0 0 8px; font-size: 13px; font-weight: 600; }
+.panel input[type="search"] {
+  width: 100%; padding: 8px 10px; font: inherit; color: inherit; background: var(--outside);
+  border: 1px solid var(--line); border-radius: 6px;
+}
+.results, .places ul { list-style: none; margin: 6px 0 0; padding: 0; }
+.results button, .places button, .action {
+  width: 100%; padding: 6px 8px; font: inherit; color: inherit; text-align: left;
+  background: none; border: 0; border-radius: 6px; cursor: pointer;
+}
+.results button:hover, .results button[aria-selected="true"], .places button:hover, .action:hover {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.results small, .places small { opacity: 0.7; }
+.section { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.places summary { cursor: pointer; padding: 4px 0; }
+.places details details { margin-left: 10px; }
+.credit { margin: 10px 0 0; font-size: 11px; opacity: 0.75; }
+.light { display: flex; align-items: center; gap: 6px; }
+.light span { flex: 1; padding-left: 8px; }
+.light button {
+  padding: 4px 10px; font: inherit; color: inherit; background: none; cursor: pointer;
+  border: 1px solid var(--line); border-radius: 6px;
+}
+.light button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 22%, transparent); border-color: var(--accent); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 </style>
 
 <div class="map" id="map" role="region"
-     aria-label="Isometric pixel-art map of Bonn. Drag or use the arrow keys to move; scroll, pinch or press plus and minus to zoom; 0 shows the whole city."></div>
+     aria-label="Isometric pixel-art map of Bonn. Drag or use the arrow keys to move; scroll, pinch or press plus and minus to zoom; 0 shows the whole city. The menu button at the bottom left has search, day and night, and a list of places."></div>
+
+<button class="menu-btn" id="menu-btn" type="button" aria-label="Menu" aria-expanded="false" aria-controls="panel">
+  <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+</button>
+<div class="panel" id="panel" hidden role="dialog" aria-label="Map menu">
+  <div id="search-box">
+    <label class="sr" for="q">Search streets, places and buildings</label>
+    <input id="q" type="search" placeholder="Search streets, places, buildings" autocomplete="off"
+           role="combobox" aria-expanded="false" aria-controls="results" aria-autocomplete="list">
+    <ul class="results" id="results" role="listbox" aria-label="Search results"></ul>
+  </div>
+  <div class="section light" id="light-box" role="group" aria-labelledby="light-label">
+    <span id="light-label">Light</span>
+    <button type="button" data-light="auto" aria-pressed="true" title="Day or night, as the sun over Bonn is now">Auto</button>
+    <button type="button" data-light="day" aria-pressed="false">Day</button>
+    <button type="button" data-light="night" aria-pressed="false">Night</button>
+  </div>
+  <div class="section">
+    <button class="action" id="save" type="button">Save picture of this view</button>
+  </div>
+  <div class="section places" id="places-box">
+    <details id="places"><summary>List of places</summary><div id="places-list"></div></details>
+  </div>
+  <p class="credit">Data: Geobasis NRW. Map: CC BY 4.0, <a href="https://github.com/robonn-club/isometric-bonn">Robonn</a>.</p>
+</div>
 <p class="legal"><a href="https://robonn.de/privacy.html#impressum">Impressum</a> · <a href="https://robonn.de/privacy.html">Privacy</a></p>
+<div class="sr" id="say" aria-live="polite"></div>
 
 <script>
 (() => {
-  const T = {{tile_px}};
-  const URL = "{{url}}";
-  const LEVELS = {{levels}};
-  const BOUNDS = {{bounds}};
-  const START = {{start}};
+  // --- what the build fills in --------------------------------------------------------------
+  const T = {{tile_px}};            // tile size in px at its level
+  const URL_T = "{{url}}";          // tile address, with {z}, {x} and {y}
+  const LEVELS = {{levels}};        // the tiles each level has
+  const BOUNDS = {{bounds}};        // level-0 px: x0, y0, x1, y1
+  const START = {{start}};          // opening view: x, y (level-0 px) and scale
+  const ORIGIN = {{origin}};        // global px of tile (0, 0): turns map px into EPSG:25832
+  const P = {{px_per_m}};           // px per metre
+  const SEARCH_URL = "{{search_url}}";
+  const PALETTE_URL = "{{palette_url}}";  // day colours and what they turn into at night
+
   const MAXL = Math.max(...Object.keys(LEVELS).map(Number));
-  const SCALES = [4, 2, 1];
+  const SCALES = [4, 2, 1];         // scales the view rests on: pixels stay whole
   for (let l = 1; l <= MAXL; l++) SCALES.push(1 / 2 ** l);
+  const SMAX = SCALES[0], SMIN = SCALES[SCALES.length - 1];
   const have = {};
   for (const [l, keys] of Object.entries(LEVELS)) have[l] = new Set(keys);
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+  const narrow = matchMedia("(max-width: 600px)");
 
   const map = document.getElementById("map");
-  let si = SCALES.indexOf(START.scale) >= 0 ? SCALES.indexOf(START.scale) : 2;
-  let cx = START.x, cy = START.y;
-  const shown = new Map();
+  const canvas = document.createElement("canvas");
+  map.appendChild(canvas);
+  const ctx = canvas.getContext("2d");
 
+  // --- the view: centre in level-0 px and a scale (screen px per map px) -------------------
+  const view = { x: START.x, y: START.y, s: START.scale };
+  let vw = 0, vh = 0, dpr = 1;
+
+  function clampView() {
+    view.s = Math.min(SMAX, Math.max(SMIN, view.s));
+    view.x = Math.min(Math.max(view.x, BOUNDS[0]), BOUNDS[2]);
+    view.y = Math.min(Math.max(view.y, BOUNDS[1]), BOUNDS[3]);
+  }
+  function nearestScale(s) {
+    let best = 0;
+    for (let i = 1; i < SCALES.length; i++)
+      if (Math.abs(Math.log2(SCALES[i] / s)) < Math.abs(Math.log2(SCALES[best] / s))) best = i;
+    return SCALES[best];
+  }
+  // Keep the map point under screen point (ax, ay) in place while the scale changes.
+  function scaleAbout(s1, ax, ay) {
+    const s0 = view.s;
+    s1 = Math.min(SMAX, Math.max(SMIN, s1));
+    const px = view.x + (ax - vw / 2) / s0, py = view.y + (ay - vh / 2) / s0;
+    view.x = px - (ax - vw / 2) / s1;
+    view.y = py - (ay - vh / 2) / s1;
+    view.s = s1;
+  }
+
+  // --- deep links: #e,n,scale (EPSG:25832 metres at 60 m above sea level) -------------------
+  const ZK = Math.sqrt(6) / 2, Z0 = 60;
+  function toWorld(x, y) {
+    const gx = x + ORIGIN[0], gy = y + ORIGIN[1];
+    const d = gx / P, u = -2 * (gy + ZK * P * Z0) / P;   // e - n and e + n
+    return [(u + d) / 2, (u - d) / 2];
+  }
+  function toMap(e, n) {
+    return [P * (e - n) - ORIGIN[0], -0.5 * P * (e + n) - ZK * P * Z0 - ORIGIN[1]];
+  }
+  // A fourth part, "day" or "night", fixes the light; without it the light follows the sun.
+  function readHash() {
+    const m = /^#(\d{6}(?:\.\d+)?),(\d{7}(?:\.\d+)?),([\d.]+)(?:,(day|night))?$/.exec(location.hash);
+    if (!m) return null;
+    const [x, y] = toMap(+m[1], +m[2]);
+    return { x, y, s: nearestScale(+m[3]), light: m[4] || "auto" };
+  }
+  let lastHash = "";
+  function writeHash() {
+    const [e, n] = toWorld(view.x, view.y);
+    // Centimetres: enough for a link to open on the very same pixels.
+    const h = "#" + +e.toFixed(2) + "," + +n.toFixed(2) + "," + +view.s.toFixed(6) +
+      (light.mode === "auto" ? "" : "," + light.mode);
+    if (h !== lastHash) { lastHash = h; history.replaceState(null, "", h); }
+  }
+
+  // --- tiles -----------------------------------------------------------------------------------
+  const cache = new Map();          // "level/x_y" -> { img, ok, dark: the night copy, once made }
+  const MAX_CACHE = 200;            // 1 MB decoded each, 2 MB with a night copy; a 4K screen shows about 140
+  function tile(l, name, load) {
+    const key = l + "/" + name;
+    let t = cache.get(key);
+    if (t) { cache.delete(key); cache.set(key, t); return t; }   // most recently used last
+    if (!load) return null;
+    const [x, y] = name.split("_");
+    const img = new Image();
+    t = { img, ok: false };
+    img.src = URL_T.replace("{z}", l).replace("{x}", x).replace("{y}", y);
+    // Decoded off the main thread, so drawing it later never stalls a frame.
+    img.decode().then(() => { t.ok = true; if (light.t > 0) darken(t); redraw(); }, () => { t.failed = true; });
+    cache.set(key, t);
+    while (cache.size > MAX_CACHE) cache.delete(cache.keys().next().value);
+    return t;
+  }
+
+  function level(s) { return s >= 1 ? 0 : Math.min(MAXL, Math.max(0, Math.floor(Math.log2(1 / s) + 1e-9))); }
+
+  // Draw one tile of level l, at index (x, y), given the screen position of level-0 px (0, 0).
+  function put(t, l, x, y, left, top) {
+    const size = T * 2 ** l * view.s;
+    const dx0 = Math.round((left + x * size) * dpr), dy0 = Math.round((top + y * size) * dpr);
+    const dx1 = Math.round((left + (x + 1) * size) * dpr), dy1 = Math.round((top + (y + 1) * size) * dpr);
+    // By day the tile itself; at night its recoloured copy; at dusk the copy over the tile.
+    const dark = light.t > 0 ? darken(t) : null;
+    if (!dark || light.t < 1) ctx.drawImage(t.img, dx0, dy0, dx1 - dx0, dy1 - dy0);
+    if (dark) {
+      ctx.globalAlpha = light.t;
+      ctx.drawImage(dark, dx0, dy0, dx1 - dx0, dy1 - dy0);
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  let frame = 0;
+  function redraw() { if (!frame) frame = requestAnimationFrame(draw); }
   function draw() {
-    cx = Math.min(Math.max(cx, BOUNDS[0]), BOUNDS[2]);
-    cy = Math.min(Math.max(cy, BOUNDS[1]), BOUNDS[3]);
-    const s = SCALES[si];
-    const L = s >= 1 ? 0 : Math.round(Math.log2(1 / s));
-    const k = s * 2 ** L;
-    const vw = map.clientWidth, vh = map.clientHeight;
-    const left = Math.round(vw / 2 - (cx / 2 ** L) * k);
-    const top = Math.round(vh / 2 - (cy / 2 ** L) * k);
-    const size = T * k;
+    frame = 0;
+    clampView();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.imageSmoothingEnabled = false;
+    const s = view.s, L = level(s);
+    const left = vw / 2 - view.x * s, top = vh / 2 - view.y * s;
+    const size = T * 2 ** L * s;
     const x0 = Math.floor(-left / size), x1 = Math.floor((vw - left) / size);
     const y0 = Math.floor(-top / size), y1 = Math.floor((vh - top) / size);
-    const used = new Set();
-    const place = (lv, x, y, sz, z) => {
-      const key = lv + "/" + x + "_" + y;
-      used.add(key);
-      let img = shown.get(key);
-      if (!img) {
-        img = document.createElement("img");
-        img.alt = "";
-        img.src = URL.replace("{z}", lv).replace("{x}", x).replace("{y}", y);
-        map.appendChild(img);
-        shown.set(key, img);
-      }
-      img.style.zIndex = z;
-      img.style.width = img.style.height = sz + "px";
-      const f = sz / size;  // a coarser tile covers f x f tiles of this level
-      img.style.transform = "translate(" + (left + x * f * size) + "px," + (top + y * f * size) + "px)";
-    };
+    const fine = [], coarse = new Map(), finer = [];
     for (let y = y0; y <= y1; y++) {
       for (let x = x0; x <= x1; x++) {
         const name = x + "_" + y;
-        if (have[L] && have[L].has(name)) { place(L, x, y, size, 2); continue; }
-        // Missing at this level (a lighter preview): show the nearest coarser tile, scaled up.
+        const want = have[L] && have[L].has(name);
+        const t = want ? tile(L, name, true) : null;
+        if (t && t.ok) { fine.push([t, x, y]); continue; }
+        // Not there yet, or not at this level (a lighter preview): the nearest coarser tile,
+        // enlarged. A missing level is fetched; one that is only loading is not waited for.
+        let found = false;
         for (let up = 1; L + up <= MAXL; up++) {
-          const px = x >> up, py = y >> up;
-          if (have[L + up] && have[L + up].has(px + "_" + py)) { place(L + up, px, py, size * 2 ** up, 1); break; }
+          const px = x >> up, py = y >> up, nm = px + "_" + py;
+          if (!(have[L + up] && have[L + up].has(nm))) continue;
+          const c = tile(L + up, nm, !want);
+          if (c && c.ok) { coarse.set((L + up) + "/" + nm, [c, L + up, px, py]); found = true; break; }
+          if (!want) break;
         }
+        // Zooming out, the finer tiles just seen stand in, shrunk, until this level arrives.
+        if (!found && want && L > 0)
+          for (let k = 0; k < 4; k++) {
+            const cx = 2 * x + (k & 1), cy = 2 * y + (k >> 1), c = tile(L - 1, cx + "_" + cy, false);
+            if (c && c.ok) finer.push([c, L - 1, cx, cy]);
+          }
       }
     }
-    for (const [key, img] of shown) if (!used.has(key)) { img.remove(); shown.delete(key); }
+    for (const [c, l, px, py] of coarse.values()) put(c, l, px, py, left, top);
+    for (const [c, l, px, py] of finer) put(c, l, px, py, left, top);
+    for (const [t, x, y] of fine) put(t, L, x, y, left, top);
   }
 
-  function zoomTo(n, mx, my) {
-    n = Math.max(0, Math.min(SCALES.length - 1, n));
-    if (n === si) return;
-    const vw = map.clientWidth, vh = map.clientHeight;
-    if (mx === undefined) { mx = vw / 2; my = vh / 2; }
-    const s0 = SCALES[si], s1 = SCALES[n];
-    const px = cx + (mx - vw / 2) / s0, py = cy + (my - vh / 2) / s0;
-    cx = px - (mx - vw / 2) / s1;
-    cy = py - (my - vh / 2) / s1;
-    si = n;
+  // --- day and night -----------------------------------------------------------------------------
+  // Every tile colour has a night colour, and a lit twin (blue one step up) that turns into
+  // light: lit windows, lamps and the ground around them. The swap is a small hash table.
+  const light = { mode: "auto", t: 0, swap: null, anim: 0 };
+  function loadPalette() {
+    if (!PALETTE_URL || light.loading) return light.loading;
+    light.loading = fetch(PALETTE_URL).then(r => r.json()).then(p => {
+      const size = 1024, keys = new Int32Array(size).fill(-1), vals = new Uint32Array(size);
+      const pix = c => (0xFF000000 | (c & 0xFF) << 16 | (c & 0xFF00) | (c >>> 16 & 0xFF)) >>> 0;
+      const add = (key, val) => {
+        let h = Math.imul(key, 0x9E3779B1) >>> 22;
+        while (keys[h] !== -1 && keys[h] !== key) h = (h + 1) & (size - 1);
+        keys[h] = key; vals[h] = pix(val);
+      };
+      p.day.forEach((d, i) => { add(d, p.night[i]); add(d + 1, p.lit[i]); });
+      light.swap = { keys, vals, size };
+      setLight(light.mode, true);
+    }).catch(() => { document.getElementById("light-box").hidden = true; });
+    return light.loading;
+  }
+  // The night copy of a tile, made once: each pixel's colour looked up in the swap.
+  function darken(t) {
+    if (t.dark !== undefined) return t.dark;
+    if (!light.swap || !t.ok) return null;
+    t.dark = null;
+    try {
+      const c = document.createElement("canvas");
+      c.width = t.img.naturalWidth; c.height = t.img.naturalHeight;
+      const g = c.getContext("2d", { willReadFrequently: true });
+      g.drawImage(t.img, 0, 0);
+      const data = g.getImageData(0, 0, c.width, c.height);
+      const px = new Uint32Array(data.data.buffer);
+      const { keys, vals, size } = light.swap;
+      let last = -1, out = 0;
+      for (let i = 0; i < px.length; i++) {
+        const v = px[i];
+        if (v === last) { px[i] = out; continue; }  // runs of one colour are common
+        last = v;
+        if (v >>> 24 === 0) { out = v; continue; }   // outside the city
+        const key = (v & 0xFF) << 16 | (v & 0xFF00) | (v >>> 16 & 0xFF);
+        let h = Math.imul(key, 0x9E3779B1) >>> 22;
+        while (keys[h] !== -1 && keys[h] !== key) h = (h + 1) & (size - 1);
+        out = keys[h] === key ? vals[h] : 0xFF221B14;   // not in the palette: plain night
+        px[i] = out;
+      }
+      g.putImageData(data, 0, 0);
+      t.dark = c;
+    } catch (err) {          // a page opened from disk may not read its tiles back
+      light.swap = null;
+      document.getElementById("light-box").hidden = true;
+    }
+    return t.dark;
+  }
+  // The sun's height over Bonn in degrees (the US Naval Observatory's short formula).
+  function sunHeight(date) {
+    const R = Math.PI / 180, lat = 50.73 * R, lon = 7.1;
+    const d = date.getTime() / 864e5 - 10957.5;               // days since 2000-01-01 12:00 UT
+    const g = (357.529 + 0.98560028 * d) * R;
+    const q = 280.459 + 0.98564736 * d;
+    const L = (q + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * R;
+    const ob = (23.439 - 3.6e-7 * d) * R;
+    const ra = Math.atan2(Math.cos(ob) * Math.sin(L), Math.cos(L));
+    const dec = Math.asin(Math.sin(ob) * Math.sin(L));
+    const ha = ((18.697374558 + 24.06570982441908 * d) * 15 + lon) * R - ra;
+    return Math.asin(Math.sin(lat) * Math.sin(dec) + Math.cos(lat) * Math.cos(dec) * Math.cos(ha)) / R;
+  }
+  // 0 by day, 1 by night: dusk runs from the sun 6 degrees above the horizon to 6 below.
+  function nightOf(mode) {
+    if (mode !== "auto") return mode === "night" ? 1 : 0;
+    const k = Math.min(1, Math.max(0, (6 - sunHeight(new Date())) / 12));
+    return k * k * (3 - 2 * k);
+  }
+  const dayBg = getComputedStyle(map).backgroundColor, nightBg = "#10161b";
+  function setLight(mode, quiet) {
+    light.mode = mode;
+    document.querySelectorAll("[data-light]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.light === mode)));
+    const to = light.swap ? nightOf(mode) : 0, from = light.t;
+    cancelAnimationFrame(light.anim);
+    const t0 = performance.now(), ms = quiet || still.matches ? 0 : 500;
+    const step = now => {
+      const k = ms ? Math.min(1, (now - t0) / ms) : 1;
+      light.t = from + (to - from) * k;
+      map.style.background = light.t > 0 ? `color-mix(in srgb, ${nightBg} ${Math.round(light.t * 100)}%, ${dayBg})` : "";
+      draw();
+      if (k < 1) light.anim = requestAnimationFrame(step);
+    };
+    step(t0);
+  }
+  setInterval(() => { if (light.mode === "auto" && light.swap) setLight("auto", true); }, 60000);
+
+  function resize() {
+    dpr = window.devicePixelRatio || 1;
+    vw = map.clientWidth; vh = map.clientHeight;
+    canvas.width = Math.round(vw * dpr); canvas.height = Math.round(vh * dpr);
+    snapCentre();
     draw();
   }
+
+  // --- motion: animations, and resting on a whole scale ----------------------------------------
+  let anim = null, restTimer = 0;
+  function animate(to, ms = 220) {
+    cancelAnimationFrame(anim && anim.id);
+    const from = { x: view.x, y: view.y, s: view.s };
+    if (still.matches) ms = 0;
+    const t0 = performance.now();
+    const step = now => {
+      const k = ms ? Math.min(1, (now - t0) / ms) : 1;
+      const e = 1 - (1 - k) ** 3;
+      view.s = from.s * (to.s / from.s) ** e;
+      // Move so that the anchor (if any) stays put; otherwise glide to the target centre.
+      if (to.ax !== undefined) {
+        const px = from.x + (to.ax - vw / 2) / from.s, py = from.y + (to.ay - vh / 2) / from.s;
+        view.x = px - (to.ax - vw / 2) / view.s;
+        view.y = py - (to.ay - vh / 2) / view.s;
+      } else {
+        view.x = from.x + (to.x - from.x) * e;
+        view.y = from.y + (to.y - from.y) * e;
+      }
+      draw();
+      if (k < 1) anim.id = requestAnimationFrame(step);
+      else { anim = null; settle(); }
+    };
+    anim = { id: requestAnimationFrame(step), to };
+  }
+  // One whole step in or out; quick notches add up, counted from where the last one was going.
+  function zoomStep(dir, ax = vw / 2, ay = vh / 2) {
+    const i = SCALES.indexOf(nearestScale(anim ? anim.to.s : view.s));
+    const j = Math.max(0, Math.min(SCALES.length - 1, i - dir));
+    animate({ s: SCALES[j], ax, ay });
+  }
+  // At rest the scale is one of SCALES and the centre sits on a whole device pixel. A zoom
+  // gesture that went a fifth of a step or more lands on the next scale in its direction.
+  let gestureFrom = 0;
+  function snapCentre() {
+    const g = view.s * dpr;
+    view.x = Math.round(view.x * g) / g;
+    view.y = Math.round(view.y * g) / g;
+  }
+  function settle() {
+    let s = nearestScale(view.s);
+    if (gestureFrom) {
+      const r = Math.log2(view.s / gestureFrom);
+      if (Math.abs(r) >= 0.2) s = nearestScale(view.s * 2 ** (0.3 * Math.sign(r)));
+      gestureFrom = 0;
+    }
+    if (Math.abs(s - view.s) > 1e-9) { animate({ s, ax: lastAnchor[0], ay: lastAnchor[1] }, 140); return; }
+    view.s = s;
+    snapCentre();
+    draw();
+    writeHash();
+  }
+  function restSoon(ms = 180) { clearTimeout(restTimer); restTimer = setTimeout(settle, ms); }
+  let lastAnchor = [0, 0];
 
   function whole() {
-    const vw = map.clientWidth, vh = map.clientHeight;
     const w = BOUNDS[2] - BOUNDS[0], h = BOUNDS[3] - BOUNDS[1];
-    si = SCALES.findIndex(s => w * s <= vw && h * s <= vh);
-    if (si < 0) si = SCALES.length - 1;
-    cx = (BOUNDS[0] + BOUNDS[2]) / 2;
-    cy = (BOUNDS[1] + BOUNDS[3]) / 2;
-    draw();
+    const s = SCALES.find(v => w * v <= vw && h * v <= vh) || SMIN;
+    animate({ s, x: (BOUNDS[0] + BOUNDS[2]) / 2, y: (BOUNDS[1] + BOUNDS[3]) / 2 }, 300);
   }
 
+  // --- input -----------------------------------------------------------------------------------
   const pointers = new Map();
-  let pinchBase = 0;
+  let pinch = null;
   map.addEventListener("pointerdown", e => {
+    closeMenu(false);
     map.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     map.classList.add("dragging");
+    if (anim) { cancelAnimationFrame(anim.id); anim = null; }
     if (pointers.size === 2) {
       const [a, b] = [...pointers.values()];
-      pinchBase = Math.hypot(a.x - b.x, a.y - b.y);
+      pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), s: view.s };
+      gestureFrom = view.s;
     }
   });
   map.addEventListener("pointermove", e => {
@@ -138,52 +449,230 @@ body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; bac
     if (!prev) return;
     const now = { x: e.clientX, y: e.clientY };
     pointers.set(e.pointerId, now);
+    const r = map.getBoundingClientRect();
     if (pointers.size === 1) {
-      const s = SCALES[si];
-      cx -= (now.x - prev.x) / s;
-      cy -= (now.y - prev.y) / s;
-      draw();
-    } else if (pointers.size === 2 && pinchBase > 0) {
+      view.x -= (now.x - prev.x) / view.s;
+      view.y -= (now.y - prev.y) / view.s;
+    } else if (pointers.size === 2 && pinch) {
       const [a, b] = [...pointers.values()];
-      const d = Math.hypot(a.x - b.x, a.y - b.y);
-      const r = map.getBoundingClientRect();
       const mx = (a.x + b.x) / 2 - r.left, my = (a.y + b.y) / 2 - r.top;
-      if (d / pinchBase > 1.45) { zoomTo(si - 1, mx, my); pinchBase = d; }
-      else if (d / pinchBase < 0.69) { zoomTo(si + 1, mx, my); pinchBase = d; }
+      // The midpoint moved by half this finger's move: pan with it, then scale about it.
+      view.x -= (now.x - prev.x) / 2 / view.s;
+      view.y -= (now.y - prev.y) / 2 / view.s;
+      scaleAbout(pinch.s * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d, mx, my);
+      lastAnchor = [mx, my];
     }
+    redraw();
   });
   const release = e => {
     pointers.delete(e.pointerId);
-    if (pointers.size < 2) pinchBase = 0;
-    if (pointers.size === 0) map.classList.remove("dragging");
+    if (pointers.size < 2) pinch = null;
+    if (pointers.size === 0) { map.classList.remove("dragging"); restSoon(0); }
   };
   map.addEventListener("pointerup", release);
   map.addEventListener("pointercancel", release);
-  let wheel = 0;
+
+  // A mouse wheel moves in notches of whole steps; a trackpad or pinch-to-zoom moves smoothly.
   map.addEventListener("wheel", e => {
     e.preventDefault();
-    wheel += e.deltaY;
-    if (Math.abs(wheel) < 60) return;
     const r = map.getBoundingClientRect();
-    zoomTo(si + (wheel > 0 ? 1 : -1), e.clientX - r.left, e.clientY - r.top);
-    wheel = 0;
+    const ax = e.clientX - r.left, ay = e.clientY - r.top;
+    lastAnchor = [ax, ay];
+    const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+    if (!e.ctrlKey && (e.deltaMode !== 0 || Math.abs(dy) >= 50)) {
+      zoomStep(dy > 0 ? -1 : 1, ax, ay);
+      return;
+    }
+    if (anim) { cancelAnimationFrame(anim.id); anim = null; }
+    if (!gestureFrom) gestureFrom = view.s;
+    scaleAbout(view.s * Math.exp(-dy * (e.ctrlKey ? 0.01 : 0.003)), ax, ay);
+    redraw();
+    restSoon();
   }, { passive: false });
   map.addEventListener("dblclick", e => {
     const r = map.getBoundingClientRect();
-    zoomTo(si - 1, e.clientX - r.left, e.clientY - r.top);
+    zoomStep(1, e.clientX - r.left, e.clientY - r.top);
   });
-  // Keys work page-wide: with nothing else on the page there is no focus to move first.
+  // Keys work page-wide while no field has focus.
   window.addEventListener("keydown", e => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    const step = 120 / SCALES[si];
+    if (e.target.closest && e.target.closest("input, textarea, select, .panel button, .panel summary")) {
+      if (e.key === "Escape") closeMenu(true);
+      return;
+    }
+    if (e.key === "Escape") { closeMenu(true); return; }
+    const step = 120 / view.s;
+    const pan = (dx, dy) => animate({ s: view.s, x: view.x + dx, y: view.y + dy }, 120);
     const keys = {
-      ArrowLeft: () => { cx -= step; draw(); }, ArrowRight: () => { cx += step; draw(); },
-      ArrowUp: () => { cy -= step; draw(); }, ArrowDown: () => { cy += step; draw(); },
-      "+": () => zoomTo(si - 1), "=": () => zoomTo(si - 1), "-": () => zoomTo(si + 1), "0": whole,
+      ArrowLeft: () => pan(-step, 0), ArrowRight: () => pan(step, 0),
+      ArrowUp: () => pan(0, -step), ArrowDown: () => pan(0, step),
+      "+": () => zoomStep(1), "=": () => zoomStep(1), "-": () => zoomStep(-1), "0": whole,
     };
     if (keys[e.key]) { e.preventDefault(); keys[e.key](); }
   });
-  new ResizeObserver(draw).observe(map);
-  draw();
+  window.addEventListener("hashchange", () => {
+    if (location.hash === lastHash) return;
+    const v = readHash();
+    if (!v) return;
+    if (v.light !== light.mode) setLight(v.light);
+    animate(v, 300);
+  });
+
+  // --- menu --------------------------------------------------------------------------------------
+  const btn = document.getElementById("menu-btn"), panel = document.getElementById("panel");
+  const q = document.getElementById("q"), results = document.getElementById("results");
+  const say = text => { document.getElementById("say").textContent = text; };
+  function openMenu() {
+    panel.hidden = false; btn.setAttribute("aria-expanded", "true");
+    loadIndex();
+    (SEARCH_URL ? q : document.getElementById("save")).focus();
+  }
+  function closeMenu(refocus) {
+    if (panel.hidden) return;
+    panel.hidden = true; btn.setAttribute("aria-expanded", "false");
+    if (refocus) btn.focus();
+  }
+  btn.addEventListener("click", () => panel.hidden ? openMenu() : closeMenu(true));
+
+  // Fly to a place: x, y in level-0 px; districts are shown whole, everything else up close.
+  function flyTo(entry) {
+    const [name, kind, district, x, y] = entry;
+    animate({ x, y, s: kind === "district" ? 0.25 : Math.max(nearestScale(view.s), 1) }, 450);
+    say("Moved to " + name + (district ? ", " + district : ""));
+    if (narrow.matches) closeMenu(false);   // on a phone the panel would hide the place
+  }
+
+  // --- search ------------------------------------------------------------------------------------
+  let index = null, loading = null;
+  const norm = s => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
+    .replace(/ß/g, "ss").replace(/strasse\b/g, "str").replace(/str\./g, "str").replace(/[-.']/g, " ")
+    .replace(/\s+/g, " ").trim();
+  function loadIndex() {
+    if (!SEARCH_URL || loading) return loading;
+    loading = fetch(SEARCH_URL).then(r => r.json()).then(doc => {
+      index = doc.entries.map(e => ({ e, key: norm(e[0]), words: norm(e[0]).split(" ") }));
+      buildPlaces(doc.entries);
+      if (q.value) find();
+    }).catch(() => { loading = null; });
+    return loading;
+  }
+  const KIND_NAME = { district: "district", label: "place", building: "building", place: "place", street: "street" };
+  const KIND_RANK = { district: 0, label: 1, building: 2, place: 3, street: 4 };
+  let shown = [], active = -1;
+  function find() {
+    const term = norm(q.value);
+    results.innerHTML = ""; shown = []; active = -1;
+    if (!index || !term) { q.setAttribute("aria-expanded", "false"); return; }
+    const scored = [];
+    for (const it of index) {
+      let score = -1;
+      if (it.key === term) score = 0;
+      else if (it.key.startsWith(term)) score = 1;
+      else if (it.words.some(w => w.startsWith(term))) score = 2;
+      else if (it.key.includes(term)) score = 3;
+      if (score >= 0) scored.push([score, KIND_RANK[it.e[1]], it.e[0].length, it.e]);
+    }
+    scored.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
+    shown = scored.slice(0, 8).map(s => s[3]);
+    shown.forEach((e, i) => {
+      const li = document.createElement("li");
+      const b = document.createElement("button");
+      b.type = "button"; b.id = "r" + i; b.setAttribute("role", "option"); b.tabIndex = -1;
+      b.textContent = e[0] + " ";
+      const small = document.createElement("small");
+      small.textContent = KIND_NAME[e[1]] + (e[2] ? ", " + e[2] : "");
+      b.appendChild(small);
+      b.addEventListener("click", () => { flyTo(e); });
+      li.appendChild(b); results.appendChild(li);
+    });
+    q.setAttribute("aria-expanded", shown.length ? "true" : "false");
+    if (!shown.length) say("No match");
+  }
+  function mark(i) {
+    active = i;
+    [...results.querySelectorAll("button")].forEach((b, k) => b.setAttribute("aria-selected", k === i ? "true" : "false"));
+    q.setAttribute("aria-activedescendant", i >= 0 ? "r" + i : "");
+  }
+  q.addEventListener("input", () => { if (!index) loadIndex().then(find); else find(); });
+  q.addEventListener("keydown", e => {
+    if (e.key === "ArrowDown" && shown.length) { e.preventDefault(); mark((active + 1) % shown.length); }
+    else if (e.key === "ArrowUp" && shown.length) { e.preventDefault(); mark((active - 1 + shown.length) % shown.length); }
+    else if (e.key === "Enter" && shown.length) { e.preventDefault(); flyTo(shown[Math.max(active, 0)]); }
+  });
+
+  // --- list of places, for keyboard and screen-reader users ---------------------------------------
+  function buildPlaces(entries) {
+    const box = document.getElementById("places-list");
+    const districts = entries.filter(e => e[1] === "district");
+    const inside = new Map(districts.map(d => [d[0], []]));
+    for (const e of entries) if (e[1] !== "district" && e[1] !== "street" && inside.has(e[2])) inside.get(e[2]).push(e);
+    const add = (parent, e) => {
+      const li = document.createElement("li"), b = document.createElement("button");
+      b.type = "button"; b.textContent = e[0];
+      b.addEventListener("click", () => flyTo(e));
+      li.appendChild(b); parent.appendChild(li);
+    };
+    for (const d of districts) {
+      const det = document.createElement("details"), sum = document.createElement("summary");
+      sum.textContent = d[0];
+      const ul = document.createElement("ul");
+      add(ul, d);
+      ul.firstChild.firstChild.textContent = "All of " + d[0];
+      inside.get(d[0]).sort((a, b) => a[0].localeCompare(b[0], "de")).forEach(e => add(ul, e));
+      det.append(sum, ul); box.appendChild(det);
+    }
+  }
+  document.getElementById("places").addEventListener("toggle", loadIndex);
+  document.querySelectorAll("[data-light]").forEach(b => b.addEventListener("click", () => {
+    setLight(b.dataset.light);
+    writeHash();
+    say(b.dataset.light === "auto" ? "Light follows the sun" : b.dataset.light === "day" ? "Day" : "Night");
+  }));
+  if (!PALETTE_URL) document.getElementById("light-box").hidden = true;
+  if (!SEARCH_URL) {
+    document.getElementById("search-box").hidden = true;
+    document.getElementById("places-box").hidden = true;
+  }
+
+  // --- save a picture of the view ------------------------------------------------------------------
+  document.getElementById("save").addEventListener("click", () => {
+    const out = document.createElement("canvas");
+    out.width = canvas.width; out.height = canvas.height;
+    const c = out.getContext("2d");
+    c.fillStyle = getComputedStyle(map).backgroundColor;
+    c.fillRect(0, 0, out.width, out.height);
+    c.drawImage(canvas, 0, 0);
+    const text = "Isometric Bonn by Robonn · robonn-club.github.io/isometric-bonn · CC BY 4.0 · Data: Geobasis NRW";
+    const fs = Math.round(12 * dpr);
+    c.font = fs + "px system-ui, sans-serif";
+    const w = c.measureText(text).width + fs;
+    c.fillStyle = "rgb(255 255 255 / 0.8)";
+    c.fillRect(0, out.height - fs * 1.8, w, fs * 1.8);
+    c.fillStyle = "#2b3338";
+    c.fillText(text, fs / 2, out.height - fs * 0.55);
+    const [e, n] = toWorld(view.x, view.y);
+    const file = "isometric-bonn-" + Math.round(e) + "-" + Math.round(n) + ".png";
+    out.toBlob(blob => {
+      if (!blob) return;
+      const f = new File([blob], file, { type: "image/png" });
+      if (navigator.canShare && navigator.canShare({ files: [f] }) && matchMedia("(pointer: coarse)").matches) {
+        navigator.share({ files: [f], title: "Isometric Bonn" }).catch(() => {});
+      } else {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob); a.download = file;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      }
+      say("Picture saved");
+    }, "image/png");
+  });
+
+  // --- start -----------------------------------------------------------------------------------------
+  const linked = readHash();
+  if (linked) { Object.assign(view, { x: linked.x, y: linked.y, s: linked.s }); light.mode = linked.light; }
+  new ResizeObserver(resize).observe(map);
+  resize();
+  if (linked) lastHash = location.hash;
+  loadPalette();
 })();
 </script>
