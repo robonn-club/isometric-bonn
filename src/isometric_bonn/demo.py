@@ -166,7 +166,7 @@ def build_city_viewer(area: dict, style: dict, root: Path, out: Path, look: str 
         "start": json.dumps(start),
         "px_per_m": f"{cam.px_per_m:g}",
     }
-    template = (root / "viewer" / "city.html").read_text()  # the map alone: no text, no buttons
+    template = (root / "viewer" / "city.html").read_text()  # the map alone: no buttons, one Impressum link
 
     local = dict(values, tile_px=TILE, url=f"../tiles/{look}/{{z}}/{{x}}_{{y}}.webp",
                  levels=json.dumps({str(k): [f"{x}_{y}" for x, y in v] for k, v in levels.items()}))

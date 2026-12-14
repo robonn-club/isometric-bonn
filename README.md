@@ -22,6 +22,6 @@ and status: [building-plan.md](building-plan.md).
 
 ## Credits and licences
 
-The map itself shows no text, so its credits are here. Data: Geobasis NRW, under Datenlizenz
+The map shows only an Impressum link, so its credits are here. Data: Geobasis NRW, under Datenlizenz
 Deutschland Zero 2.0 ([sources and licence status](SOURCES.md)). The idea follows Isometric NYC.
 Code: [MIT](LICENSE). Map images and sprites: [CC BY 4.0](LICENSE-ART).

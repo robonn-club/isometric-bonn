@@ -19,10 +19,24 @@ body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; bac
 }
 .map.dragging { cursor: grabbing; }
 .map img { position: absolute; left: 0; top: 0; max-width: none; image-rendering: pixelated; pointer-events: none; }
+/* The one text on the page: the legally required Impressum, small, in the bottom-right corner,
+   outside the map element so it never catches a drag. The map isolates its tiles' z-indices,
+   so no tile can cover the link. */
+.map { isolation: isolate; }
+.legal {
+  position: fixed; right: 0; bottom: 0; z-index: 1; margin: 0; padding: 2px 6px;
+  font: 11px/1.4 system-ui, sans-serif; color: #2b3338;
+  background: color-mix(in srgb, var(--outside) 85%, transparent); border-top-left-radius: 4px;
+}
+.legal a { color: inherit; }
+.legal a:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .legal { color: #c9d2d8; } }
+:root[data-theme="dark"] .legal { color: #c9d2d8; }
 </style>
 
 <div class="map" id="map" role="region"
      aria-label="Isometric pixel-art map of Bonn. Drag or use the arrow keys to move; scroll, pinch or press plus and minus to zoom; 0 shows the whole city."></div>
+<p class="legal"><a href="https://robonn.de/privacy.html#impressum">Impressum</a> · <a href="https://robonn.de/privacy.html">Privacy</a></p>
 
 <script>
 (() => {

@@ -40,7 +40,8 @@ The run can stop at any time: `out/bonn/progress.json` records finished windows,
 command continues. Without `--drop-layers` each window also keeps its layers (about 50 MB each),
 so the whole city can be recoloured without rendering again.
 
-The city page is the map alone, filling the window, with no text or buttons: drag to move,
+The city page is the map alone, filling the window, with no buttons and one small Impressum link
+in the bottom-right corner: drag to move,
 scroll or pinch (or press + and −) to zoom, double-click to zoom in, 0 shows the whole city.
 
 ## Publish on GitHub Pages
@@ -63,7 +64,7 @@ the full download, which `isobonn city bonn` repeats by itself.
 
 Once per repository: Settings → Pages → Build and deployment → Source: **GitHub Actions**. The
 site then lives at https://robonn-club.github.io/isometric-bonn/: the map at the root and the
-three-look comparison at `/poppelsdorf/`, which nothing links to since the map page has no text.
+three-look comparison at `/poppelsdorf/`, which nothing links to since the map page carries only the Impressum link.
 It loads nothing from other hosts and stays below Pages' 1 GB limit (one render is about 290 MB).
 To go back to an earlier render, run the workflow with that release's tag.
 
