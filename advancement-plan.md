@@ -105,14 +105,14 @@ Bonn knows where every window is.
 ### Stage 3: weather comes from DWD, and visitors still talk only to GitHub
 
 A browser request to a weather API would hand each visitor's address to a third party. Instead, a
-scheduled GitHub Action runs every 15 minutes. It reads robots.txt, then two DWD files (CC BY
+scheduled GitHub Action runs every hour. It reads robots.txt, then two DWD files (CC BY
 4.0), and puts `weather.json` on this repository's branch `weather`.
 
 - **Two sources, because one is too slow.** The station at Köln/Bonn (10513) reports hourly and
   40 minutes late, so it gives fog, clouds, wind and temperature. Rain and snow come from the
   radar composite RY, which is new every 5 minutes.
-- **Why a branch.** Publishing the file inside the map's site would redeploy 294 MB every 15
-  minutes. The branch holds one file in one commit, and one repository holds everything.
+- **Why a branch.** Publishing the file inside the map's site would redeploy 294 MB every
+  hour. The branch holds one file in one commit, and one repository holds everything.
 - **Effects.** A canvas layer draws rain, fog, drifting cloud shadows and snow. The menu
   switches between "live" and "clear".
 - **Two choices (Kaya, 2026-12-15).** An overcast sky leaves the map as bright as before. Snow

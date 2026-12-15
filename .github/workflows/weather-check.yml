@@ -2,7 +2,7 @@ name: Weather check
 
 # Once a day: is the published weather fresh? A failed run sends one mail, so a change at DWD
 # or a schedule that GitHub dropped does not go unnoticed. The Weather job itself does not
-# fail for trouble at DWD, because that would send a mail every 15 minutes.
+# fail for trouble at DWD, because that would send a mail every hour.
 on:
   schedule:
     - cron: "43 8 * * *"

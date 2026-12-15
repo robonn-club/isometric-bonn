@@ -20,7 +20,7 @@ from .projection import Camera
 from .rasters import mosaic
 
 IMAGES = ("ramp", "flat", "photo")
-# One small file on this repository's branch `weather`, renewed every 15 minutes (weather/README.md).
+# One small file on this repository's branch `weather`, renewed every hour (weather/README.md).
 WEATHER_URL = "https://raw.githubusercontent.com/robonn-club/isometric-bonn/weather/weather.json"
 # GitHub's form for a new issue, which the page can fill with a visitor's comment and drawing.
 # Empty: "Suggest a change" is switched off. On: "https://github.com/robonn-club/isometric-bonn/issues/new"

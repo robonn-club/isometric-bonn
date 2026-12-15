@@ -1,12 +1,12 @@
 name: Weather
 
-# Every 15 minutes: fetch DWD's weather for Bonn and put it on the branch `weather`, which
+# Every hour: fetch DWD's weather for Bonn and put it on the branch `weather`, which
 # holds one file, weather.json. Each run replaces that branch's single commit, so no history
 # grows and the map's site is not deployed again. GitHub starts scheduled runs late at busy
-# times, above all at the full hour, so the minutes stay clear of it.
+# times, above all at the full hour, so this one starts at minute 5.
 on:
   schedule:
-    - cron: "6,21,36,51 * * * *"
+    - cron: "5 * * * *"
   workflow_dispatch:
 
 permissions:

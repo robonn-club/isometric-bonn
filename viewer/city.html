@@ -177,7 +177,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   const P = {{px_per_m}};           // px per metre
   const SEARCH_URL = "{{search_url}}";
   const PALETTE_URL = "{{palette_url}}";  // day colours and what they turn into at night
-  const WEATHER_URL = "{{weather_url}}";  // the weather over Bonn now, renewed every 15 minutes
+  const WEATHER_URL = "{{weather_url}}";  // the weather over Bonn now, renewed every hour
   const ISSUES_URL = "{{issues_url}}";    // GitHub's form for a new issue, opened for a visitor's comment
 
   const MAXL = Math.max(...Object.keys(LEVELS).map(Number));
@@ -430,10 +430,10 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   const THUNDER = [26, 30];                          // DWD's weather codes for thunderstorms
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
-  // What the newest file says, as long as it is fresh: the radar for 1 hour, the station for 3.
+  // What the newest file says, as long as it is fresh: the radar for 2 hours, the station for 3.
   function readSky() {
     const doc = sky.doc || {}, age = part => part ? (Date.now() - Date.parse(part.time)) / 36e5 : Infinity;
-    const radar = age(doc.radar) < 1 ? doc.radar : null, st = age(doc.station) < 3 ? doc.station : null;
+    const radar = age(doc.radar) < 2 ? doc.radar : null, st = age(doc.station) < 3 ? doc.station : null;
     if (!radar && !st) return { text: "No current data" };
     // It rains in Bonn when a quarter of the city is wet. Limits for light and heavy: WMO No. 8, mm/h.
     const fall = radar && radar.wet_share >= 0.25 ? radar.kind : "", rate = fall ? radar.rate_mm_h : 0;

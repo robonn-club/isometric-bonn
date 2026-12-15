@@ -1,6 +1,6 @@
 # Live weather for the map
 
-A scheduled job writes the weather over Bonn to one small file every 15 minutes:
+A scheduled job writes the weather over Bonn to one small file every hour:
 [`weather.json`](https://raw.githubusercontent.com/robonn-club/isometric-bonn/weather/weather.json).
 The map reads it to draw rain, snow, fog and cloud shadows.
 
@@ -31,7 +31,7 @@ repository does not grow, `main` stays clean, and the map's site is not deployed
 ## When something fails, the last good values stay
 
 - **One file is missing:** its part stays as published last, with its old time. The map ignores
-  a radar part older than 1 hour and a station part older than 3 hours.
+  a radar part older than 2 hours and a station part older than 3 hours.
 - **Both files are missing:** the job publishes nothing.
 - **DWD changes a file's layout:** the script refuses to read it, so the map shows no wrong weather.
 - **The published file is out of date:** the daily check fails, and GitHub sends one mail.
@@ -40,7 +40,7 @@ repository does not grow, `main` stays clean, and the map's site is not deployed
 
 | Workflow | When | What it does |
 |---|---|---|
-| `weather.yml` | every 15 minutes | fetches both files and replaces `weather.json` on the branch `weather` |
+| `weather.yml` | every hour | fetches both files and replaces `weather.json` on the branch `weather` |
 | `weather-check.yml` | daily | fails when the published file is out of date |
 | `weather-alive.yml` | 1st of the month | commits the date to `weather/alive.txt` on `main`, because GitHub stops schedules after 60 days without activity |
 | `weather-tests.yml` | when this folder changes | runs the tests |

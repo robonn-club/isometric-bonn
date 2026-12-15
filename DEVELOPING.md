@@ -68,7 +68,7 @@ bottom-left corner and one small Impressum link in the bottom-right.
 
 | Weather | Shown when | What the map draws |
 |---|---|---|
-| Rain, sleet, snow | a quarter of Bonn is wet on the radar, at most 1 hour old | streaks or flakes: the rate sets how many, the wind how slanted |
+| Rain, sleet, snow | a quarter of Bonn is wet on the radar, at most 2 hours old | streaks or flakes: the rate sets how many, the wind how slanted |
 | Fog, mist | visibility under 1 km, under 3 km | a pale veil in three bands, darker at night |
 | Clouds | 15 to 85% cover | soft shadows that cross the map with the measured wind, by day only |
 | Overcast | 85% cover and more | nothing: the map stays bright |

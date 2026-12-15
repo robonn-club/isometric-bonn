@@ -27,7 +27,7 @@ conditions, so a credit is optional; the map credits Geobasis NRW anyway.
 ### The live weather comes from Deutscher Wetterdienst
 
 The page reads one small file, `weather.json`, from this repository's branch `weather`. A
-scheduled job renews it every 15 minutes ([weather/](weather/README.md)). Visitors' browsers never contact DWD. No weather enters the rendered tiles.
+scheduled job renews it every hour ([weather/](weather/README.md)). Visitors' browsers never contact DWD. No weather enters the rendered tiles.
 
 | Product | What we take from it | File | New every | Licence |
 | --- | --- | --- | --- | --- |
