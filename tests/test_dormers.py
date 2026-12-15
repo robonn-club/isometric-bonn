@@ -103,8 +103,9 @@ def test_a_dormer_front_gets_one_window():
     h = np.repeat(np.linspace(0.65, 2.15, 16)[:, None], 20, 1)  # 0.6 m below the roof line up to the top
     walls = np.ones_like(u, bool)
     layers = {"wall_u": u, "wall_h": h, "wall_len": np.full_like(u, -2.0)}
-    win, sill = _windows(layers, walls, np.full(u.shape, "home"))
+    win, sill, row, col = _windows(layers, walls, np.full(u.shape, "home"))
     assert win.any() and not sill.any()
     cols = np.flatnonzero(win.any(0))
     assert abs((u[0, cols].min() + u[0, cols].max()) / 2 - 1.0) < 0.15  # centred
     assert h[win].min() >= 0.85
+    assert (row[win] == row[win][0]).all() and (col[win] == col[win][0]).all()  # one window

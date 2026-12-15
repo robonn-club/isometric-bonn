@@ -52,12 +52,25 @@ class Grid:
         return top * (1 - fy) + bot * fy
 
 
+def _dop_cache(path: Path) -> Path:
+    return path.parents[2] / "cache" / "dop10" / f"{path.stem}_r{DOP_REDUCE}.npy"
+
+
+def dop_cached(data_dir: Path, e_km: int, n_km: int) -> bool:
+    """Whether a DOP10 tile's decoded image is cached, so its raw file is not needed."""
+    try:
+        return _dop_cache(local_file(data_dir, "dop10", e_km, n_km)).exists()
+    except FileNotFoundError:
+        return False
+
+
 def _read(key: str, path: Path) -> np.ndarray:
     if key == "dop10":
         # Decoding a JPEG 2000 tile takes seconds and every tile serves several windows, so
-        # the decoded 40 cm image is cached next to the data (25 MB per tile).
-        cache = path.parents[2] / "cache" / "dop10" / f"{path.stem}_r{DOP_REDUCE}.npy"
-        if cache.exists() and cache.stat().st_mtime >= path.stat().st_mtime:
+        # the decoded 40 cm image is cached next to the data (25 MB per tile). The cache also
+        # serves when the raw file has been deleted to save space; a newer raw file replaces it.
+        cache = _dop_cache(path)
+        if cache.exists() and (not path.exists() or cache.stat().st_mtime >= path.stat().st_mtime):
             return np.load(cache, mmap_mode="r")
         im = Image.open(path)
         im.reduce = DOP_REDUCE

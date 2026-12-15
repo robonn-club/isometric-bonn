@@ -1,15 +1,19 @@
-# The map's palette: every pixel of every tile is one of these colours (a test checks it).
+# The map's palette: every pixel of every tile is one of these colours (a test checks it),
+# give or take one step of blue. The renderer rounds blue down to an even value; an odd blue
+# marks a lit twin, which the viewer turns into light at night (src/isometric_bonn/night.py).
+# So no two colours here may match after that rounding (another test checks it).
 #
 # Each material has a ramp, dark to light. Rules pick a step: the aerial photo's brightness
 # on ground and low roofs, the sun on walls and roof slopes, two steps down in shadow.
 # Families start from the Industry Map's Pixel view (grass, trees, paving, glass, stone) and
 # the club's Rhein palette (#ECF1F5 #C1CED9 #485F66 #293740 #131313), which gives the streets
-# their slate blue and the windows their colour.
+# their slate blue and the windows their colour. The darkest paving is Rhein 4 with two steps
+# less blue, so it stays apart from the windows' Rhein 4.
 
 ramps:
   # ground
   grass:   ["#2A4A34", "#355A3F", "#426B4B", "#4F7B55", "#5E8A5E", "#719C67", "#88AF73"]
-  paving:  ["#293740", "#36444D", "#45535B", "#56656C", "#6C7A80", "#869297", "#A2ACAF", "#C1C8C8", "#DADDD7"]
+  paving:  ["#29373E", "#36444D", "#45535B", "#56656C", "#6C7A80", "#869297", "#A2ACAF", "#C1C8C8", "#DADDD7"]
   soil:    ["#5C4B37", "#6E5A42", "#86704F", "#A08A65", "#BBA67F", "#D3C29A"]
   water:   ["#2F6A87", "#3A7C9B", "#4F98B8", "#67B2CF", "#8CC8DE"]
   # ground by land use (cadastre): clean asphalt with the photo's markings, paths, squares, rail
@@ -56,6 +60,8 @@ ramps:
   car_red:    ["#6A1E1D", "#982B28", "#C33F35"]
   car_blue:   ["#1D3152", "#294876", "#3A629A"]
   gold:          ["#8A6A1C", "#C99A2E", "#F2CF62"]   # the cross on a church top
+  lamp_pole:     ["#2C3438", "#4B555A"]   # street lamps: shade side, sun side
+  lamp_head:     ["#3C464C", "#6E7A80"]
   outline:       ["#16232A"]
   trunk:         ["#3D3225", "#55452F"]
   background:    ["#ECF1F5"]             # Rhein 1, outside the map

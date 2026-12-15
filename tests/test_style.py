@@ -1,6 +1,7 @@
 import numpy as np
 import yaml
 
+from isometric_bonn import night
 from isometric_bonn.cli import ROOT
 from isometric_bonn.scene import CAR, DECK, GROUND, ROOF, TREE, TRUNK, WALL, WATER
 from isometric_bonn.style import LOOKS, Palette, stable_pick, stylise, wall_kind
@@ -42,9 +43,12 @@ def test_every_pixel_is_a_palette_colour():
     pal = {tuple(c) for c in Palette.from_ramps(RAMPS).rgb}
     meta = {"sun": STYLE["sun"]}
     for look in ("flat", "ramp"):
-        img = stylise(_layers(), meta, RAMPS, STYLE["look"], look)
-        assert {tuple(c) for c in img.reshape(-1, 3)} <= pal, look
-        assert {tuple(c) for c in halve(img).reshape(-1, 3)} <= pal, f"{look}, zoomed out"
+        lay = _layers()
+        img = stylise(lay, meta, RAMPS, STYLE["look"], look)
+        # Every pixel is a palette colour or its lit twin, and only windows are lit here.
+        assert {tuple(c) for c in night.base(img).reshape(-1, 3)} <= pal, look
+        assert night.is_lit(img).any() and (lay["mat"][night.is_lit(img)] == WALL).all()
+        assert {tuple(c) for c in night.base(halve(img)).reshape(-1, 3)} <= pal, f"{look}, zoomed out"
     assert "photo" in LOOKS  # the comparison look is posterised photo, not palette art
 
 

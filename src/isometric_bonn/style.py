@@ -11,6 +11,9 @@ Looks, for the Phase 0a comparison:
 
 Every rule reads a pixel and its direct neighbours only, so a tile styled on its own
 matches the same area styled as part of a larger window (given a 2 px margin).
+
+Some pixels also carry the night's lit mark (night.py): a share of the windows, the lamp
+heads and the ground around each lamp. It changes blue by one step, so the day look stays.
 """
 
 from __future__ import annotations
@@ -22,10 +25,12 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage
 
+from scipy.spatial import cKDTree
+
 from .projection import sun_vector
-from . import churches
+from . import churches, lamps, night
 from . import landuse as lu_
-from .scene import CAR, DECK, GROUND, ROOF, TREE, TRUNK, WALL, WATER
+from .scene import CAR, DECK, GROUND, LAMP, ROOF, TREE, TRUNK, WALL, WATER
 
 LOOKS = ("flat", "ramp", "photo")
 
@@ -44,6 +49,7 @@ class Palette:
         offsets = np.r_[0, np.cumsum(lengths)[:-1]]
         rgb = np.array([[int(c[i:i + 2], 16) for i in (1, 3, 5)] for n in names for c in ramps[n]],
                        dtype=np.uint8)
+        rgb[:, 2] &= 0xFF ^ night.LIT  # an odd blue marks a lit twin (night.py)
         return cls(names, lengths, offsets, rgb)
 
     def rid(self, name: str) -> int:
@@ -93,6 +99,24 @@ def wall_kind(function: str, height: float) -> tuple[str, str | None]:
 def stable_pick(key: str, options: list[str]) -> str:
     """The same choice for a building in every tile and every run."""
     return options[zlib.crc32(key.encode()) % len(options)]
+
+
+def _mix(*parts) -> np.ndarray:
+    """A well-spread 64-bit hash of integer arrays (splitmix64 steps), the same in every run."""
+    h = np.full(np.shape(parts[0]), 0x9E3779B97F4A7C15, dtype=np.uint64)
+    with np.errstate(over="ignore"):
+        for p in parts:
+            h ^= np.asarray(p).astype(np.int64).astype(np.uint64)
+            h += np.uint64(0x9E3779B97F4A7C15)
+            h = (h ^ (h >> np.uint64(30))) * np.uint64(0xBF58476D1CE4E5B9)
+            h = (h ^ (h >> np.uint64(27))) * np.uint64(0x94D049BB133111EB)
+            h ^= h >> np.uint64(31)
+    return h
+
+
+def _unit(h: np.ndarray) -> np.ndarray:
+    """A hash as a number in [0, 1)."""
+    return (h >> np.uint64(11)).astype(np.float64) / float(1 << 53)
 
 
 # --- the looks ---------------------------------------------------------------------------------
@@ -219,6 +243,15 @@ def stylise(layers: dict, meta: dict, ramps: dict, cfg: dict, look: str = "ramp"
     cstep = np.where(ctop, 2, np.where(lam[car] > 0.1, 1, 0))
     ramp[car] = cramp
     step[car] = np.where(glass, (lam[car] > 0.1).astype(np.int16), cstep)
+    # Street lamps: a dark pole and a head, each with a sunlit side.
+    lmp = mat == LAMP
+    head = lmp & (sub == lamps.HEAD)
+    pole = lmp & ~head
+    sunny = (lam > 0.1) & ~shadow
+    ramp[pole] = pal.rid("lamp_pole")
+    step[pole] = sunny[pole]
+    ramp[head] = pal.rid("lamp_head")
+    step[head] = sunny[head]
 
     # Roofs: a family and a base step per building from the photo, then the sun per slope.
     nb = len(layers["bld_function"])
@@ -276,12 +309,17 @@ def stylise(layers: dict, meta: dict, ramps: dict, cfg: dict, look: str = "ramp"
     step[walls] = wstep[walls] + np.where(is_glass[walls], 1, 0)
 
     # Windows, in rows by storey and columns along each wall.
+    ncfg = cfg.get("night", {})
+    glow = np.zeros((h, w), dtype=bool)  # pixels lit at night
     if cfg["wall"].get("windows", True):
         pattern = np.array([k[1] or "" for k in kinds] + [""])
-        win, sill = _windows(layers, walls, pattern[bw])
+        win, sill, wrow, wcol = _windows(layers, walls, pattern[bw])
         ramp[win] = pal.rid("window")
         step[win] = (lit & ~shadow)[win].astype(np.int16)
         step[sill] = 3  # a light sill under each window
+        glow |= _lit_windows(layers, normal, win, wrow, wcol, bw, kinds, ncfg.get("lit_share", {}))
+    glow |= head
+    glow |= _lamp_glow(layers, meta, gnd | top, ncfg)
 
     # Shadows: steps down on ground, roofs, trees and water.
     sh = shadow & (gnd | tre | roofs | top)
@@ -295,11 +333,49 @@ def stylise(layers: dict, meta: dict, ramps: dict, cfg: dict, look: str = "ramp"
     step[edge_obj] = 0
     ramp[edge_tree] = pal.rid("tree")
     step[edge_tree] = 0
+    glow &= ~(edge_obj | edge_tree)  # lines stay lines at night
 
     # A gold cross on every church's highest point.
     _crosses(layers, ramp, step, pal)
 
-    return pal.rgb[pal.index(ramp, step)]
+    return night.mark(pal.rgb[pal.index(ramp, step)], glow)
+
+
+def _lit_windows(layers, normal, win, wrow, wcol, bw, kinds, share):
+    """The windows lit at night: a stable share per building kind, each window decided by
+    its building, wall (direction and length), storey and column, so every tile agrees."""
+    out = np.zeros(win.shape, dtype=bool)
+    if not win.any():
+        return out
+    shares = np.array([float(share.get(k[1] or "", 0.0)) for k in kinds] + [0.0])
+    gid = np.array([zlib.crc32(str(g).encode()) for g in layers["bld_gmlid"]] + [0], dtype=np.int64)
+    b = bw[win]
+    n = normal[win]
+    facing = np.floor((np.degrees(np.arctan2(n[:, 1], n[:, 0])) % 180) / 2).astype(np.int64)
+    length = np.round(np.abs(layers["wall_len"][win]) * 4).astype(np.int64)
+    u = _unit(_mix(gid[b], facing, length, wrow[win], wcol[win]))
+    out[win] = u < shares[b]
+    return out
+
+
+def _lamp_glow(layers, meta, where, ncfg):
+    """Ground around every lamp: solid near it, every other pixel further out (a dither
+    on the global pixel grid, so tiles agree)."""
+    out = np.zeros(where.shape, dtype=bool)
+    lw = layers.get("lamp_world")
+    if lw is None or len(lw) == 0 or not where.any():
+        return out
+    near_m, far_m = (float(v) for v in ncfg.get("lamp_glow_m", [3.0, 4.5]))
+    world = layers["world"][where]
+    d, i = cKDTree(lw[:, :2]).query(world[:, :2], distance_upper_bound=far_m)
+    found = np.isfinite(d)
+    i = np.where(found, i, 0)
+    level = found & (np.abs(world[:, 2] - lw[i, 2]) < 3.0)  # not a street below a bridge
+    ox, oy = meta.get("origin_px", [0, 0])
+    yy, xx = np.nonzero(where)
+    every_other = (xx + yy + int(ox) + int(oy)) % 2 == 0
+    out[where] = level & ((d < near_m) | every_other)
+    return out
 
 
 def _roof_families(layers, pal, rcfg):
@@ -345,9 +421,12 @@ def _roof_families(layers, pal, rcfg):
 
 
 def _windows(layers, walls, pattern):
+    """Window and sill pixels, and each window pixel's storey and column on its wall."""
     u, hgt, length = layers["wall_u"], layers["wall_h"], layers["wall_len"]
     out = np.zeros(walls.shape, dtype=bool)
     sill_out = np.zeros(walls.shape, dtype=bool)
+    row_out = np.full(walls.shape, -1, dtype=np.int32)
+    col_out = np.full(walls.shape, -1, dtype=np.int32)
     for name, (storey, sill, wh, spacing, ww) in WINDOWS.items():
         m = walls & (pattern == name) & np.isfinite(u) & np.isfinite(hgt)
         if not m.any():
@@ -362,6 +441,8 @@ def _windows(layers, walls, pattern):
             half = np.where((hh % storey) > sill + 0.8 * wh, ww / 4, ww / 2)
         in_col = (np.abs(uu - (start + k * spacing)) < half) & (ncol >= 1) & (ll >= 2.5)
         out[m] = in_row & in_col
+        row_out[m] = np.floor(hh / storey).astype(np.int32)
+        col_out[m] = k.astype(np.int32)
         hs = hh % storey
         sill_out[m] = (hs >= sill - 0.3) & (hs < sill) & (hh > 0) & in_col
     # Dormer fronts (scene.wall_coords negates their length): one window in the middle,
@@ -371,7 +452,8 @@ def _windows(layers, walls, pattern):
         ll = -length[d]
         half = np.minimum(DORMER_WINDOW_HALF, ll / 2 - 0.35)
         out[d] = (np.abs(u[d] - ll / 2) < half) & (hgt[d] >= 0.85) & (hgt[d] < 0.85 + DORMER_WINDOW_HEIGHT)
-    return out, sill_out
+        row_out[d], col_out[d] = 1000, 0  # one window a dormer
+    return out, sill_out, row_out, col_out
 
 
 def _cross_sprite():
@@ -394,7 +476,10 @@ CROSS = _cross_sprite()
 
 def marks(ramps: dict) -> list[tuple[int, int, int]]:
     """Colours that should survive zooming out (tiles.halve): the crosses' gold, brightest first."""
-    return [tuple(int(h[i:i + 2], 16) for i in (1, 3, 5)) for h in reversed(ramps["gold"])]
+    pal = Palette.from_ramps(ramps)
+    r = pal.rid("gold")
+    gold = pal.rgb[pal.offsets[r]:pal.offsets[r] + pal.lengths[r]]
+    return [tuple(int(v) for v in c) for c in gold[::-1]]
 
 
 def _crosses(layers, ramp, step, pal):

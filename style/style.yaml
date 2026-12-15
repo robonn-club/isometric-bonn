@@ -66,6 +66,15 @@ render:
   dormer_min_slope: 15    # degrees; flat roofs keep their stairwells and machinery as LoD2 has them
   dormer_min_front: 0.8   # metres of front wall above the roof, else it is just a bump
   dormer_max_per_face: 6  # more on one roof face means LoD2 and the height model disagree
+  # Street lamps (lamps.py): Bonn publishes no positions, so a rule places them
+  lamp_spacing_m: 30      # one every 30 m along each edge of the cadastre's roads ...
+  lamp_inset_m: 1.0       # ... this far into the road from its edge, on the pavement
+  lamp_min_edge_m: 12     # shorter edges (kerb corners, slivers) get none
+  lamp_building_gap_m: 0.5  # no lamp this close to a building
+  lamp_height_m: 5.0      # pole height; the pole is about one pixel wide, the head about two
+  lamp_pole_m: 0.35
+  lamp_head_m: 0.7
+  lamp_head_height_m: 0.3
 
 # Colour rules (style step only; run `isobonn style <area>`).
 look:
@@ -109,3 +118,15 @@ look:
     # clinker and a few pastel fronts (the city's 3D view of Dottendorf, 2026-12-02).
     home_tints: [wall_white, wall_white, wall_white, wall_plaster, wall_plaster, wall_plaster,
                  wall_brick, wall_ochre, wall_rose, wall_blue]
+  # Night (night.py): what is lit, marked by one step of blue, and the colours the viewer
+  # swaps in after dark.
+  night:
+    lit_share: {home: 0.35, work: 0.10, public: 0.10, church: 0.0}  # windows lit, by building kind
+    lamp_glow_m: [3.0, 4.5]  # ground around a lamp: all lit within the first, every other pixel to the second
+    moonlight: [0.075, 0.09, 0.16]  # unlit colours, multiplied in linear light
+    desaturate: 0.55
+    lamp_light: "#FFC37A"    # warm white of the street lamps, on the ground around them
+    lamp_strength: 0.9
+    lit:                     # own night colours of lit pixels, by ramp and step
+      window: ["#D99A48", "#F0B860"]
+      lamp_head: ["#FFE9B8", "#FFF6DE"]

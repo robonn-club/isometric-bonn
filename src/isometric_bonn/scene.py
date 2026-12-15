@@ -25,16 +25,16 @@ import shapely
 from scipy import ndimage
 
 from . import cars as carsmod
-from . import churches, citygml, dormers, landuse, trees
+from . import churches, citygml, dormers, lamps, landuse, trees
 from .fetch import local_file
 from .projection import SUBPIXEL, Camera, sun_vector, tile_window
 from .rasterize import rasterize
 from .rasters import mosaic
 
 # Materials in the `mat` layer.
-EMPTY, GROUND, TREE, ROOF, WALL, WATER, DECK, TRUNK, CAR = 0, 1, 2, 3, 4, 5, 6, 7, 8
+EMPTY, GROUND, TREE, ROOF, WALL, WATER, DECK, TRUNK, CAR, LAMP = 0, 1, 2, 3, 4, 5, 6, 7, 8, 9
 MATERIALS = {"empty": EMPTY, "ground": GROUND, "tree": TREE, "roof": ROOF, "wall": WALL, "water": WATER,
-             "deck": DECK, "trunk": TRUNK, "car": CAR}
+             "deck": DECK, "trunk": TRUNK, "car": CAR, "lamp": LAMP}
 
 _ZK = math.sqrt(6) / 2
 
@@ -256,6 +256,22 @@ def dormer_dir(data_dir: Path) -> Path:
     return data_dir / "norm" / "dormers"
 
 
+def lamp_dir(data_dir: Path) -> Path:
+    """Where the per-tile lamp tables are kept (derived from the cadastre and LoD2)."""
+    return data_dir / "norm" / "lamps"
+
+
+def lamp_positions(data_dir: Path, tiles, cfg, box, clip=None) -> np.ndarray:
+    """Lamps (k, 2) from the per-tile tables, inside the ground box (and the clip polygon)."""
+    en = np.concatenate([np.zeros((0, 2))] + [lamps.cached_table(data_dir, lamp_dir(data_dir), te, tn, cfg)["en"]
+                                              for te, tn in tiles])
+    e0, n0, e1, n1 = box
+    en = en[(en[:, 0] > e0) & (en[:, 0] < e1) & (en[:, 1] > n0) & (en[:, 1] < n1)]
+    if clip is not None and len(en):
+        en = en[shapely.contains_xy(clip, en[:, 0], en[:, 1])]
+    return en
+
+
 def build_layers(area: dict, style: dict, data_dir: Path, out_dir: Path, log=print, clip=None) -> Path:
     """Render one window's data layers to out_dir/<area name>/layers.npz.
 
@@ -324,7 +340,14 @@ def build_layers(area: dict, style: dict, data_dir: Path, out_dir: Path, log=pri
     found = carsmod.detect(ndom.data, veg, foot, deck_h, lu, allowed, gpx, ee, nn, ndom.res, cfg)
     car_tri, car_sub = carsmod.geometry(found, dgm.bilinear(found["e"], found["n"]) if len(found) else 0.0)
     trunk_tri = trees.trunks(crown_info, ee, nn, ground, cfg)
-    log(f"{len(crown_info['top'])} tree crowns, {len(found)} cars ({time.time() - t_start:.0f} s)")
+    # Street lamps, standing on the ground, or on a bridge's deck where one spans the road.
+    lamp_en = lamp_positions(data_dir, tiles, cfg, (e0, n0, e1, n1), clip)
+    lr = np.clip(np.floor((ndom.n0 - lamp_en[:, 1]) / ndom.res).astype(np.int64), 0, deck_h.shape[0] - 1)
+    lc = np.clip(np.floor((lamp_en[:, 0] - ndom.e0) / ndom.res).astype(np.int64), 0, deck_h.shape[1] - 1)
+    lamp_z = dgm.bilinear(lamp_en[:, 0], lamp_en[:, 1]) + deck_h[lr, lc] if len(lamp_en) else np.zeros(0)
+    lamp_tri, lamp_sub = lamps.geometry(lamp_en[:, 0], lamp_en[:, 1], lamp_z, cfg)
+    log(f"{len(crown_info['top'])} tree crowns, {len(found)} cars, {len(lamp_en)} lamps "
+        f"({time.time() - t_start:.0f} s)")
 
     def verts(tris, z):
         """(n, 3, 3) vertex positions of grid triangles, built only for the triangles used."""
@@ -385,7 +408,7 @@ def build_layers(area: dict, style: dict, data_dir: Path, out_dir: Path, log=pri
         inside_t = shapely.contains_xy(clip, tc[:, 0], tc[:, 1])
         trunk_tri = trunk_tri[inside_t]
 
-    # Assemble the main render: buildings (roof, wall), ground, canopy, decks, trunks, cars.
+    # Assemble the main render: buildings (roof, wall), ground, canopy, decks, trunks, cars, lamps.
     show = b["tri_kind"] != citygml.KIND_GROUND
     if keep_bld is not None:
         show &= keep_bld[b["tri_bld"]]
@@ -402,25 +425,26 @@ def build_layers(area: dict, style: dict, data_dir: Path, out_dir: Path, log=pri
     gtri = verts(g_tris, ground)
     ctri = verts(c_tris, zc)
     dtri = verts(d_tris, zd)
-    tri = np.concatenate([btri, gtri, ctri, dtri, trunk_tri, car_tri])
+    tri = np.concatenate([btri, gtri, ctri, dtri, trunk_tri, car_tri, lamp_tri])
     mat = np.concatenate([np.where(bkind == citygml.KIND_ROOF, ROOF, WALL),
                           np.where(g_water, WATER, GROUND), np.full(len(ctri), TREE),
                           np.full(len(dtri), DECK), np.full(len(trunk_tri), TRUNK),
-                          np.full(len(car_tri), CAR)]).astype(np.uint8)
+                          np.full(len(car_tri), CAR), np.full(len(lamp_tri), LAMP)]).astype(np.uint8)
     sub = np.concatenate([np.zeros(len(btri), np.uint8), np.where(g_water, landuse.WATER, g_sub),
-                          c_tri_sub, np.zeros(len(dtri) + len(trunk_tri), np.uint8), car_sub]).astype(np.uint8)
+                          c_tri_sub, np.zeros(len(dtri) + len(trunk_tri), np.uint8), car_sub,
+                          lamp_sub]).astype(np.uint8)
     n_mesh = len(tri) - len(btri)
     bld = np.concatenate([bbld, np.full(n_mesh, -1)]).astype(np.int32)
     # Crowns are shaded from slightly smoothed heights, so their sides don't flicker column by column.
     smooth_c = ground + ndimage.gaussian_filter(ch, cfg["crown_shade_smooth"])
     normal = np.concatenate([bnorm, _normals(gtri), _normals(verts(c_tris, smooth_c)), _normals(dtri),
-                             _side_normals(trunk_tri), _side_normals(car_tri)])
+                             _side_normals(trunk_tri), _side_normals(car_tri), _side_normals(lamp_tri)])
     poly = np.concatenate([bpoly, np.full(n_mesh, -1)])
     if len(tri) == 0:  # nothing of the area falls in this window (a corner at a city's edge)
         mat, bld, sub = np.zeros(1, np.uint8), np.full(1, -1, np.int32), np.zeros(1, np.uint8)
         normal, poly = np.zeros((1, 3)), np.full(1, -1)
     log(f"main pass: {len(tri)} triangles ({len(btri)} building, {len(gtri)} ground, {len(ctri)} canopy, "
-        f"{len(car_tri)} car)")
+        f"{len(car_tri)} car, {len(lamp_tri)} lamp)")
 
     x, y = cam.snap(tri[..., 0], tri[..., 1], tri[..., 2], (ox, oy))
     dep = cam.depth(tri[..., 0], tri[..., 1], tri[..., 2])
@@ -500,6 +524,7 @@ def build_layers(area: dict, style: dict, data_dir: Path, out_dir: Path, log=pri
         bld_roof_ndvi=roof_ndvi[used].astype(np.float32), bld_roof_cells=roof_cells[used],
         bld_rooftype=b["bld_rooftype"][used], cross_xy=cross_xy, cross_depth=cross_depth,
         cross_rod=cross_rod,
+        lamp_world=np.stack([lamp_en[:, 0] - e_ref, lamp_en[:, 1] - n_ref, lamp_z], -1).astype(np.float32),
     )
     meta = {
         "area": area["name"], "title": area.get("title", area["name"]),

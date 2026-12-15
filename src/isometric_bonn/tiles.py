@@ -3,6 +3,7 @@
 Tiles are 512 px squares of the global grid, named by their index from Bonn's corner
 (projection.tile_index). A zoomed-out level halves the size by taking, in each 2 x 2 block,
 the colour that occurs most often (the top-left one on a tie), so it stays on the palette.
+The night's lit mark (night.py) is passed on separately, so it keeps its share of pixels.
 """
 
 from __future__ import annotations
@@ -12,7 +13,13 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+from . import night
 from .projection import TILE, Camera, tile_index
+
+# Ordered dither: a parent pixel is lit when the share of its lit children beats its
+# threshold here. The pattern repeats every 4 px, and tiles start on multiples of 4, so
+# neighbouring tiles agree.
+BAYER = (np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]) + 0.5) / 16
 
 
 def halve(img: np.ndarray, keep=()) -> np.ndarray:
@@ -22,10 +29,15 @@ def halve(img: np.ndarray, keep=()) -> np.ndarray:
     map stays outside, and a mostly-inside block keeps an on-palette colour. A colour listed
     in `keep` (RGB, most important first) takes its block wherever it occurs, so thin marks
     such as the church crosses survive zooming out.
+
+    Colours are counted without the night's lit mark, so the day look is as before. A block
+    with lit pixels is lit itself with the chance of their share, by an ordered dither, so
+    the zoomed-out city keeps as many lights as the full-size one.
     """
     h, w = img.shape[0] // 2 * 2, img.shape[1] // 2 * 2
     c = img.shape[2]
-    px = img[:h, :w].astype(np.uint64)
+    lit = night.is_lit(img[:h, :w])
+    px = night.base(img[:h, :w]).astype(np.uint64)
     key = np.zeros(px.shape[:2], dtype=np.uint64)
     for i in range(c):
         key = (key << np.uint64(8)) | px[..., i]
@@ -37,8 +49,12 @@ def halve(img: np.ndarray, keep=()) -> np.ndarray:
             k = (k << 8) | int(v)
         score = np.where(blocks == np.uint64(k), 8 * (len(keep) - rank), score)  # beats any count (<= 4)
     pick = np.take_along_axis(blocks, score.argmax(-1)[..., None], -1)[..., 0]
-    out = [(pick >> np.uint64(8 * (c - 1 - i))) & np.uint64(255) for i in range(c)]
-    return np.stack(out, -1).astype(np.uint8)
+    out = np.stack([(pick >> np.uint64(8 * (c - 1 - i))) & np.uint64(255) for i in range(c)], -1).astype(np.uint8)
+    share = (lit[0::2, 0::2].astype(np.int8) + lit[0::2, 1::2] + lit[1::2, 0::2] + lit[1::2, 1::2]) / 4
+    on = share > np.tile(BAYER, (h // 8 + 1, w // 8 + 1))[:h // 2, :w // 2]
+    if c == 4:
+        on &= out[..., 3] > 0
+    return night.mark(out, on)
 
 
 def save_png(img: np.ndarray, path: Path) -> None:

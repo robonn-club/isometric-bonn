@@ -170,6 +170,16 @@ def normalise(path: Path) -> dict[str, np.ndarray]:
     }
 
 
+def cached(data_dir: Path, e_km: int, n_km: int) -> bool:
+    """Whether the normalised cache of one LoD2 tile exists, so its raw file is not needed."""
+    from .fetch import local_file
+    try:
+        gml = local_file(data_dir, "lod2", e_km, n_km)
+    except FileNotFoundError:
+        return False
+    return (data_dir / "norm" / (gml.stem.lower().replace("_nw", "") + ".npz")).exists()
+
+
 def load_tile(data_dir: Path, gml_path: Path) -> dict[str, np.ndarray]:
     """Normalised triangles for one tile, cached next to the raw data.
 

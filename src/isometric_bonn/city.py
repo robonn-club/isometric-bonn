@@ -202,7 +202,15 @@ def run(area: dict, style: dict, ramps: dict, data_dir: Path, out_root: Path, wo
     need = set()
     for ox, oy in wins:
         need.update(scene.tiles_needed(window_area(area["name"], cam, ox, oy, w, h, margin), style))
-    fetch.fetch_tiles(sorted(need), data_dir, log=log)
+    # LoD2 and the aerial photo are read through caches (data/norm, data/cache), so only
+    # tiles without one need the raw file: a re-render then downloads about 13 GB less.
+    from . import citygml
+    from .rasters import dop_cached
+    fetch.fetch_tiles(sorted(need), data_dir, products=("dgm1", "ndom50"), log=log)
+    for key, have in (("lod2", citygml.cached), ("dop10", dop_cached)):
+        missing = [t for t in sorted(need) if not have(data_dir, *t)]
+        if missing:
+            fetch.fetch_tiles(missing, data_dir, products=(key,), log=log)
     # Church towers and crosses for the whole city at once, so neighbouring windows agree
     # even about a monastery that straddles them.
     t_c = time.time()
@@ -217,6 +225,11 @@ def run(area: dict, style: dict, ramps: dict, data_dir: Path, out_root: Path, wo
     with mp.get_context("fork").Pool(workers, maxtasksperchild=4) as pool:
         counts = pool.map(_dormer_job, [(str(data_dir), te, tn, style["render"]) for te, tn in sorted(need)])
     log(f"dormers: {sum(counts)} on {len(counts)} LoD2 tiles ({time.time() - t_d:.0f} s)")
+    # Street lamps per 1 km tile, the same way.
+    t_l = time.time()
+    with mp.get_context("fork").Pool(workers, maxtasksperchild=8) as pool:
+        counts = pool.map(_lamp_job, [(str(data_dir), te, tn, style["render"]) for te, tn in sorted(need)])
+    log(f"lamps: {sum(counts)} on {len(counts)} tiles ({time.time() - t_l:.0f} s)")
 
     prog = load_progress(out)
     todo = [(ox, oy) for ox, oy in wins if f"{ox}_{oy}" not in prog["done"]]
@@ -241,6 +254,13 @@ def run(area: dict, style: dict, ramps: dict, data_dir: Path, out_root: Path, wo
             top = build_pyramid(out / "tiles" / look, log=lambda s: log(f"  {look} {s}"), keep=marks(ramps))
             log(f"{look}: pyramid of {top + 1} levels")
     return out
+
+
+def _lamp_job(job) -> int:
+    from . import lamps
+    from .scene import lamp_dir
+    data, te, tn, cfg = job
+    return len(lamps.cached_table(Path(data), lamp_dir(Path(data)), te, tn, cfg)["en"])
 
 
 def _dormer_job(job) -> int:
