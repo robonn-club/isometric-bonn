@@ -33,14 +33,15 @@ xdg-open out/bonn/viewer/index.html
 ```
 
 This takes Bonn's boundary from DVG1, downloads the 1 km data tiles it needs (about 15 GB) and the
-cadastre's land use (74 MB), reads Bonn's road and rail axes from the Basis-DLM, and renders 627 windows of 2048 × 1024 px, each with a 4 px overlap
-that is cropped so neighbours match exactly. Ground, trees and buildings outside the boundary are left out; the boundary gets a
-dark line. Then it builds the zoom levels and a viewer. Each worker needs about 2.5 GB of memory.
-The run can stop at any time: `out/bonn/progress.json` records finished windows, and the same
-command continues. LoD2 and the aerial photo are read through caches (`data/norm/`,
-`data/cache/`), so a later render downloads only the tiles that have none: after the first
-render, about 4 GB of height models instead of 15 GB. Without `--drop-layers` each window also keeps its layers (about 50 MB each),
-so the whole city can be recoloured without rendering again.
+cadastre's land use (74 MB), reads Bonn's road and rail axes from the Basis-DLM, and renders 627
+windows of 2048 × 1024 px, each with a 4 px overlap that is cropped so neighbours match exactly.
+Ground, trees and buildings outside the boundary are left out; the boundary gets a dark line. Then
+it builds the zoom levels and a viewer. Each worker needs about 2.5 GB of memory. The run can stop
+at any time: `out/bonn/progress.json` records finished windows, and the same command continues.
+LoD2 and the aerial photo are read through caches (`data/norm/`, `data/cache/`), so a later render
+downloads only the tiles that have none: after the first render, about 4 GB of height models
+instead of 15 GB. Without `--drop-layers` each window also keeps its layers (about 50 MB each), so
+the whole city can be recoloured without rendering again.
 
 The city page is the map on one canvas, filling the window. It carries one menu button in the
 bottom-left corner and one small Impressum link in the bottom-right.
@@ -90,7 +91,7 @@ hand deploys it ([`.github/workflows/pages.yml`](.github/workflows/pages.yml)).
 ```sh
 uv run isobonn site bonn                       # out/site/ and out/site.tar.gz (about 290 MB)
 python3 -m http.server -d out/site 8000        # optional: check it at http://localhost:8000
-gh release create map-2026-11-11 out/site.tar.gz --title "Map of Bonn, 2026-11-11" --notes "First full render."
+gh release create map-YYYY-MM-DD out/site.tar.gz --title "Map of Bonn, YYYY-MM-DD" --notes "What changed."
 gh workflow run pages.yml                      # deploys the latest release; -f tag=... for another
 ```
 
@@ -107,6 +108,10 @@ three-look comparison at `/poppelsdorf/`, which the map page does not link.
 Apart from the weather file, which comes from `raw.githubusercontent.com`, it loads nothing from
 other hosts. It stays below Pages' 1 GB limit (one render is about 290 MB).
 To go back to an earlier render, run the workflow with that release's tag.
+
+Keep at most one release per day. A second one on the same day gets the ending `-2` and notes for
+the whole day. Once it is live, delete the first with
+`gh release delete map-YYYY-MM-DD --cleanup-tag`.
 
 ## Change the look
 

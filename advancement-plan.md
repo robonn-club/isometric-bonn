@@ -1,18 +1,18 @@
 # Advancement plan: five rule-based stages bring Bonn level with Zürich
 
-Isometric Bonn already beats the best comparable map, Zürich, on area, accuracy and cost. It
-trails on charm and life: smooth zoom, search, night, weather and turning the view. Five
-rule-based stages close most of that gap in about 10 to 12 weeks at 10 hours a week, for €0.
+Isometric Bonn beats the best comparable map, Zürich, on area, accuracy and cost. Stages 1 to 3
+are live since 2026-12-15 and brought it level on zoom, search, night and weather. Stages 4 and 5
+add finer detail and four viewing directions, for €0.
 
-Status: proposed 2026-12-14, after a review of
+Status: stages 1 to 3 done, stages 4 and 5 open. Proposed 2026-12-14, after a review of
 [Zürich, isometrisch](https://zurich.isomap.app/info/) and its sister map
 [Basel, isometrisch](https://basel.isomap.app/info/). Background and history:
 [`building-plan.md`](building-plan.md).
 
 ## Zürich sets the new bar, and Bonn must answer it without AI
 
-**Situation.** Bonn has been live since 2026-11-12, and release `map-2026-12-14` is the current
-one. It covers the whole city, 141 km², drawn from measured data with no cost.
+**Situation.** Bonn has been live since 2026-11-12. It covers the whole city, 141 km²,
+drawn from measured data with no cost.
 
 **Complication.** In December 2026 Zürich and Basel showed what visitors now expect from such a
 map. Their pictures are painted by an image model, and their pages move with the sun, the weather
@@ -24,7 +24,7 @@ and the timetable.
 first, then adds night and weather, then paints more detail by rule. One final render then turns
 the city in 4 directions.
 
-## Bonn leads on coverage, truth and cost, and trails on life
+## Bonn leads on coverage, truth and cost, and trails on resolution and directions
 
 Zürich and Basel render each city's open textured 3D mesh, orthographic at 30°. A GPT Image model
 draws about 400 sample tiles, and automatic checks accept 62% of them. A small Qwen-Image LoRA
@@ -38,18 +38,17 @@ blocks.
 | Directions | 4 | 8 | 1 | behind |
 | Look | painted by an image model | painted by an image model | drawn by fixed rules | by choice |
 | Truth | "details may differ" | "details may differ" | every building measured | ahead |
-| Zoom | smooth | smooth | in steps | behind |
-| Search, deep links, share | yes | yes | no | behind |
-| Night | yes, windows guessed | yes | no | behind |
-| Weather | live | live | no | behind |
+| Zoom | smooth | smooth | smooth | even |
+| Search, deep links, share | yes | yes | yes | even |
+| Night | yes, windows guessed | yes | yes, real windows | even |
+| Weather | live | live | live, renewed every hour | even |
 | Trams, people, sound | simulated | simulated | no | by choice |
 | Cost | $88 | $118 | €0 | ahead |
 | Licence | non-commercial | non-commercial | CC BY 4.0 | ahead |
 | Hosting | Cloudflare, free | Cloudflare, free | GitHub Pages, free | even |
 
-The gaps that remain open are all in the viewer and in liveliness, not in the data. Each one has a
-rule-based answer that keeps the map honest. The exception is ground resolution, which this plan
-does not chase, because every doubling multiplies the tiles by 4.
+Two gaps remain. Stage 5 closes the one in viewing directions. This plan does not chase ground
+resolution, because every doubling multiplies the tiles by 4.
 
 ## Five stages close the gap, with the one large render last
 
@@ -57,17 +56,17 @@ Each stage ships on its own. Only stage 2 needs a city re-render in today's sing
 about 1.5 hours; stage 4 is tested on small areas and ships with stage 5. Stage 5 renders the
 city once in four directions, following Basel's lesson: fix the camera before the large render.
 
-| Stage | What visitors get | Effort |
+| Stage | What visitors get | Effort or state |
 |---|---|---|
-| 1. Viewer | smooth zoom, search, deep links, share | about 2 weeks |
-| 2. Night | the city at night, with real windows lit | about 2 weeks |
-| 3. Weather | rain, fog, cloud shadows and snow from DWD | about 1 week |
+| 1. Viewer | smooth zoom, search, deep links, share | live since 2026-12-15 |
+| 2. Night | the city at night, with real windows lit | live since 2026-12-15 |
+| 3. Weather | rain, fog, cloud shadows and snow from DWD | live since 2026-12-15 |
 | 4. Detail | shading, roof rows, hedges, window styles, ripples | about 3 weeks |
 | 5. Four directions | a compass that turns the city | 2 to 3 weeks |
 
 ### Stage 1: the viewer feels like a map app
 
-A canvas renderer replaces today's page of `<img>` tiles (`viewer/city.html`, built by
+A canvas renderer replaced the first page of `<img>` tiles (`viewer/city.html`, built by
 `demo.build_city_viewer`). Zoom runs smoothly through fractional scales and snaps to a whole
 pixel scale at rest, so pixels stay crisp.
 
