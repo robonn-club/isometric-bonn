@@ -180,19 +180,37 @@ def cached(data_dir: Path, e_km: int, n_km: int) -> bool:
     return (data_dir / "norm" / (gml.stem.lower().replace("_nw", "") + ".npz")).exists()
 
 
+def fill_heights(t: dict[str, np.ndarray]) -> dict[str, np.ndarray]:
+    """The tile with every missing building height taken from the building itself.
+
+    The state leaves out the height of about one building in nine. Where it gives one, that is
+    the highest minus the lowest corner, so the same sum fills the gaps."""
+    gap = np.isnan(t["bld_height"])
+    if not gap.any() or len(t["tri"]) == 0:
+        return t
+    z, top, low = t["tri"][..., 2], np.full(len(gap), -np.inf), np.full(len(gap), np.inf)
+    np.maximum.at(top, t["tri_bld"], z.max(1))
+    np.minimum.at(low, t["tri_bld"], z.min(1))
+    own = np.where(np.isfinite(top), top - low, np.nan)  # no triangles: still unknown
+    return {**t, "bld_height": np.where(gap, own, t["bld_height"]).astype(np.float32)}
+
+
 def load_tile(data_dir: Path, gml_path: Path) -> dict[str, np.ndarray]:
     """Normalised triangles for one tile, cached next to the raw data.
 
     The cache also serves when the raw file has been deleted to save space (it holds
-    everything the renderer reads from it); a newer raw file replaces it.
+    everything the renderer reads from it); a newer raw file replaces it. It keeps the data
+    as published; `mend` then corrects roof corners at impossible heights, and `fill_heights`
+    adds the building heights the state left out.
     """
+    from .mend import mended
     cache = data_dir / "norm" / (gml_path.stem.lower().replace("_nw", "") + ".npz")
     if cache.exists() and (not gml_path.exists() or cache.stat().st_mtime >= gml_path.stat().st_mtime):
         with np.load(cache) as z:
-            return {k: z[k] for k in z.files}
+            return fill_heights(mended({k: z[k] for k in z.files}, data_dir, cache))
     res = normalise(gml_path)
     cache.parent.mkdir(parents=True, exist_ok=True)
     tmp = cache.with_name(f"{cache.stem}.{os.getpid()}.tmp.npz")  # parallel workers never clash
     np.savez_compressed(tmp, **res)
     tmp.replace(cache)
-    return res
+    return fill_heights(mended(res, data_dir, cache))

@@ -78,3 +78,36 @@ def test_cache_serves_after_the_raw_file_is_deleted(tmp_path):
     assert first.keys() == again.keys()
     for k in first:
         assert np.array_equal(first[k], again[k]), k
+
+
+def test_missing_heights_come_from_the_building():
+    tri = np.zeros((3, 3, 3))
+    tri[0, :, 2], tri[1, :, 2], tri[2, :, 2] = (60, 60, 60), (60, 68.5, 68.5), (60, 60, 70)
+    t = {"tri": tri, "tri_bld": np.array([0, 0, 1]), "bld_height": np.array([np.nan, 9.0, np.nan], np.float32)}
+    filled = citygml.fill_heights(t)["bld_height"]
+    assert filled[0] == 8.5 and filled[1] == 9.0  # a published height stays
+    assert np.isnan(filled[2])  # a building without triangles
+    assert np.isnan(t["bld_height"][0])  # the input is left alone
+
+
+def test_the_cache_keeps_the_missing_height(tmp_path):
+    raw = tmp_path / "raw" / "lod2" / "LoD2_32_365_5620_1_NW.gml"
+    raw.parent.mkdir(parents=True)
+    raw.write_text("".join(line for line in GML.splitlines(True) if "measuredHeight" not in line))
+    for _ in range(2):  # parsed, then from the cache
+        assert citygml.load_tile(tmp_path, raw)["bld_height"].tolist() == [10.0]
+    with np.load(next((tmp_path / "norm").glob("lod2_*.npz"))) as z:
+        assert np.isnan(z["bld_height"]).all()
+
+
+def test_a_mended_building_gets_its_lowered_height(tmp_path, monkeypatch):
+    from isometric_bonn import mend
+    raw = tmp_path / "raw" / "lod2" / "LoD2_32_365_5620_1_NW.gml"
+    raw.parent.mkdir(parents=True)
+    raw.write_text("".join(line for line in GML.splitlines(True) if "measuredHeight" not in line))
+
+    def mended(t, data_dir, source):  # stands for a corner that came down from 70 to 66 m
+        return {**t, "tri": np.minimum(t["tri"], [np.inf, np.inf, 66.0])}
+
+    monkeypatch.setattr(mend, "mended", mended)
+    assert citygml.load_tile(tmp_path, raw)["bld_height"].tolist() == [6.0]

@@ -26,7 +26,7 @@ import numpy as np
 import shapely
 from scipy import ndimage
 
-from . import churches, citygml
+from . import churches, citygml, mend
 from .fetch import local_file
 from .projection import SUBPIXEL
 from .rasterize import rasterize
@@ -246,7 +246,7 @@ def _normals(tris, centre):
 
 def _cfg_key(cfg) -> str:
     sub = {k: cfg[k] for k in CFG_KEYS}
-    return f"{zlib.crc32(json.dumps([VERSION, sub], sort_keys=True).encode()):08x}"
+    return f"{zlib.crc32(json.dumps([VERSION, mend.VERSION, sub], sort_keys=True).encode()):08x}"
 
 
 def tile_table(data_dir: Path, te: int, tn: int, cfg: dict) -> dict[str, np.ndarray]:
