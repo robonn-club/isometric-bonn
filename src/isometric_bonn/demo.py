@@ -20,7 +20,8 @@ from .projection import Camera
 from .rasters import mosaic
 
 IMAGES = ("ramp", "flat", "photo")
-WEATHER_URL = "/isometric-bonn-live/weather.json"  # on the map's own host: the repository isometric-bonn-live
+# One small file on this repository's branch `weather`, renewed every 15 minutes (weather/README.md).
+WEATHER_URL = "https://raw.githubusercontent.com/robonn-club/isometric-bonn/weather/weather.json"
 
 
 def _font(path: Path) -> str:

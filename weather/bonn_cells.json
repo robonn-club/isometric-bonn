@@ -1,0 +1,26 @@
+{
+ "about": "The cells of the DWD radar grid that lie at least half inside the city of Bonn, as runs of [row, first column, last column]. The grid part is compared with every file.",
+ "grid": {"projdef": "+proj=stere +lat_0=90 +lat_ts=60 +lon_0=10 +a=6378137 +b=6356752.3142451802 +no_defs +x_0=543196.83521776402 +y_0=3622588.8619310018 +units=m", "xsize": 1100, "ysize": 1200, "xscale": 1000, "yscale": 1000, "UL_lon": 1.46330151, "UL_lat": 55.86208711},
+ "count": 156,
+ "runs": [
+  [622, 325, 327],
+  [622, 329, 331],
+  [623, 324, 331],
+  [624, 324, 333],
+  [625, 324, 335],
+  [626, 323, 335],
+  [627, 324, 334],
+  [628, 323, 334],
+  [629, 323, 333],
+  [630, 323, 332],
+  [631, 323, 333],
+  [632, 323, 333],
+  [633, 324, 334],
+  [634, 323, 334],
+  [635, 323, 327],
+  [635, 329, 335],
+  [636, 324, 326],
+  [636, 334, 335],
+  [637, 325, 325]
+ ]
+}

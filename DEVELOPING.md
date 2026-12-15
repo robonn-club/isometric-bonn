@@ -58,10 +58,9 @@ bottom-left corner and one small Impressum link in the bottom-right.
   while the sun sinks from 6° above the horizon to 6° below. Night is a colour swap of the same
   tiles: `palette.json` gives each tile colour its night colour and the colour of its lit twin
   (`src/isometric_bonn/night.py`; settings under `look.night` in `style/style.yaml`).
-- **Weather.** The page loads `/isometric-bonn-live/weather.json` when it opens and every
-  10 minutes. The repository
-  [isometric-bonn-live](https://github.com/robonn-club/isometric-bonn-live) makes that file from
-  DWD's radar and the station at Köln/Bonn airport. Without it the map is clear.
+- **Weather.** The page loads `weather.json` from this repository's branch `weather` when it opens
+  and every 10 minutes. A scheduled job makes that file from DWD's radar and the station at
+  Köln/Bonn airport ([`weather/README.md`](weather/README.md)). Without it the map is clear.
 
 | Weather | Shown when | What the map draws |
 |---|---|---|
@@ -101,7 +100,8 @@ the full download, which `isobonn city bonn` repeats by itself.
 Once per repository: Settings → Pages → Build and deployment → Source: **GitHub Actions**. The
 site then lives at https://robonn-club.github.io/isometric-bonn/: the map at the root and the
 three-look comparison at `/poppelsdorf/`, which the map page does not link.
-It loads nothing from other hosts (the weather file lies on the same one) and stays below Pages' 1 GB limit (one render is about 290 MB).
+Apart from the weather file, which comes from `raw.githubusercontent.com`, it loads nothing from
+other hosts. It stays below Pages' 1 GB limit (one render is about 290 MB).
 To go back to an earlier render, run the workflow with that release's tag.
 
 ## Change the look
@@ -184,6 +184,7 @@ src/isometric_bonn/
   style.py      the three looks                           tiles.py      tiles and zoom levels
   demo.py       the comparison page                       cli.py        `isobonn`
 viewer/         page template and self-hosted fonts (SIL OFL)
+weather/        fetches DWD's weather for the page, with its own tests
 tests/          rasteriser, camera, CityGML, palette, and the seam test on real data
 data/           downloads (ignored); manifest.json is tracked
 out/            renders (ignored)

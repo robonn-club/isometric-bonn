@@ -1,0 +1,25 @@
+name: Weather check
+
+# Once a day: is the published weather fresh? A failed run sends one mail, so a change at DWD
+# or a schedule that GitHub dropped does not go unnoticed. The Weather job itself does not
+# fail for trouble at DWD, because that would send a mail every 15 minutes.
+on:
+  schedule:
+    - cron: "43 8 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  fresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: The radar is under 3 hours old and the station under 6
+        run: |
+          curl --silent --show-error --fail --retry 3 --output weather.json \
+            "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/weather/weather.json"
+          cat weather.json
+          jq --exit-status '
+            (now - (.radar.time | fromdateiso8601) < 3 * 3600) and
+            (now - (.station.time | fromdateiso8601) < 6 * 3600)' weather.json

@@ -102,25 +102,23 @@ Bonn knows where every window is.
   is lit with the share of its lit pixels, by an ordered dither, so the city keeps its lights
   when zoomed out.
 
-### Stage 3: weather comes from DWD, and visitors still talk only to us
+### Stage 3: weather comes from DWD, and visitors still talk only to GitHub
 
 A browser request to a weather API would hand each visitor's address to a third party. Instead, a
-small repository, `robonn-club/isometric-bonn-live`, runs a scheduled GitHub Action every
-15 minutes. It reads robots.txt, then two DWD files (CC BY 4.0), and publishes `weather.json` on
-its own Pages site.
+scheduled GitHub Action runs every 15 minutes. It reads robots.txt, then two DWD files (CC BY
+4.0), and puts `weather.json` on this repository's branch `weather`.
 
 - **Two sources, because one is too slow.** The station at Köln/Bonn (10513) reports hourly and
   40 minutes late, so it gives fog, clouds, wind and temperature. Rain and snow come from the
   radar composite RY, which is new every 5 minutes.
-
-- **Why a separate repository.** Publishing from the map's repository would redeploy the 286 MB
-  site every 15 minutes.
+- **Why a branch.** Publishing the file inside the map's site would redeploy 294 MB every 15
+  minutes. The branch holds one file in one commit, and one repository holds everything.
 - **Effects.** A canvas layer draws rain, fog, drifting cloud shadows and snow. The menu
   switches between "live" and "clear".
 - **Two choices (Kaya, 2026-12-15).** An overcast sky leaves the map as bright as before. Snow
   means falling flakes, and the ground stays green.
 - **Credit and privacy.** The credits name DWD. The privacy page gains one line, since visitors
-  fetch only from robonn-club.github.io.
+  fetch only from two GitHub addresses.
 
 ### Stage 4: rules paint more detail where the eye looks first
 
@@ -170,7 +168,7 @@ tiles that show almost only plants brings them to about 0.91 GB.
 - **Measured geometry.** No building, tree or window is invented by a model.
 - **Reproducible renders.** The same inputs give the same tiles, byte for byte.
 - **€0 and CC BY 4.0.** Anyone may reuse the map, including commercially.
-- **No outside requests from the page.** Weather arrives from the club's own site.
+- **No request leaves GitHub.** Weather arrives from the club's own repository.
 - **The whole city.** All 141 km², not only the centre.
 
 ## Four risks have early checks
