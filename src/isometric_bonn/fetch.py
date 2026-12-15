@@ -135,8 +135,29 @@ def tile_file(product: Product, files: dict[str, dict], e_km: int, n_km: int) ->
     return hits[-1]
 
 
+RETRY_WAITS = (10, 30, 60, 120, 300)  # seconds before each new try after a dropped connection
+
+
 def download(url: str, dest: Path, size: int | None = None) -> Path:
-    """Download to `dest`, resuming a partial `.part` file. One connection, no parallelism."""
+    """Download to `dest`, resuming a partial `.part` file. One connection, no parallelism.
+
+    A stalled or dropped connection is tried again after a growing pause, from where it
+    stopped. An answer from the server, such as 403 or 404, is final.
+    """
+    for wait in (*RETRY_WAITS, None):
+        try:
+            return _download_once(url, dest, size)
+        except urllib.error.HTTPError:
+            raise
+        except (TimeoutError, ConnectionError, urllib.error.URLError) as e:
+            if wait is None:
+                raise
+            print(f"  {dest.name}: {e}; trying again in {wait} s")
+            time.sleep(wait)
+    raise AssertionError("unreachable")
+
+
+def _download_once(url: str, dest: Path, size: int | None) -> Path:
     if dest.exists() and (size is None or dest.stat().st_size == size):
         return dest
     check_robots(url)
