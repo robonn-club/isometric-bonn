@@ -26,6 +26,7 @@ body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; bac
   cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; isolation: isolate;
 }
 .map.dragging { cursor: grabbing; }
+.map.pen { cursor: crosshair; }
 .map canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; image-rendering: pixelated; }
 
 /* The legally required Impressum, small, in the bottom-right corner, outside the map element
@@ -36,7 +37,7 @@ body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; bac
   background: color-mix(in srgb, var(--outside) 85%, transparent); border-top-left-radius: 4px;
 }
 .legal a, .panel a { color: inherit; }
-a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visible {
+a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible {
   outline: 2px solid var(--accent); outline-offset: 1px;
 }
 
@@ -47,6 +48,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visibl
   background: var(--panel); color: var(--ink); cursor: pointer;
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.2);
 }
+.menu-btn[hidden] { display: none; }
 .menu-btn svg { width: 20px; height: 20px; }
 .panel {
   position: fixed; left: 10px; bottom: 58px; z-index: 3; width: min(340px, calc(100vw - 20px));
@@ -73,6 +75,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visibl
 .places details details { margin-left: 10px; }
 .credit { margin: 10px 0 0; font-size: 11px; opacity: 0.75; }
 .light { display: flex; align-items: center; gap: 6px; }
+.light[hidden] { display: none; }
 .light span { flex: 1; padding-left: 8px; }
 .light button {
   padding: 4px 10px; font: inherit; color: inherit; background: none; cursor: pointer;
@@ -81,11 +84,25 @@ a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visibl
 .weather { margin-top: 6px; }
 .now { margin: 4px 0 0; padding-left: 8px; font-size: 12px; opacity: 0.75; }
 .light button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 22%, transparent); border-color: var(--accent); }
+/* The suggestion bar stands where the menu button is, above the Impressum link on a phone. */
+.note { bottom: 10px; }
+.note textarea {
+  display: block; width: 100%; margin-top: 8px; padding: 8px 10px; resize: vertical; font: inherit; color: inherit;
+  background: var(--outside); border: 1px solid var(--line); border-radius: 6px;
+}
+.note p { margin: 6px 0 0; font-size: 12px; }
+.note .light { margin-top: 8px; }
+.note .light:first-child, #note-sent { margin-top: 0; }
+.note .light span { padding-left: 2px; }
+#note-label { white-space: nowrap; }
+.note button:disabled { opacity: 0.5; cursor: default; }
+@media (max-width: 600px) { .note { bottom: 28px; } }
+@media (pointer: coarse) { .note textarea { font-size: 16px; } }  /* smaller text makes iOS zoom the page */
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 </style>
 
 <div class="map" id="map" role="region"
-     aria-label="Isometric pixel-art map of Bonn. Drag or use the arrow keys to move; scroll, pinch or press plus and minus to zoom; 0 shows the whole city. The menu button at the bottom left has search, day and night, the weather, and a list of places."></div>
+     aria-label="Isometric pixel-art map of Bonn. Drag or use the arrow keys to move; scroll, pinch or press plus and minus to zoom; 0 shows the whole city. The menu button at the bottom left has search, day and night, the weather, a list of places, and a form to suggest a change."></div>
 
 <button class="menu-btn" id="menu-btn" type="button" aria-label="Menu" aria-expanded="false" aria-controls="panel">
   <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
@@ -113,12 +130,38 @@ a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visibl
   </div>
   <div class="section">
     <button class="action" id="save" type="button">Save picture of this view</button>
+    <button class="action" id="suggest" type="button">Suggest a change</button>
+    <button class="action" id="unlink" type="button" hidden>Hide drawing</button>
   </div>
   <div class="section places" id="places-box">
     <details id="places"><summary>List of places</summary><div id="places-list"></div></details>
   </div>
   <p class="credit">Data: Geobasis NRW<span id="dwd">. Weather: based on data from Deutscher Wetterdienst</span>. Map: CC BY 4.0, <a href="https://github.com/robonn-club/isometric-bonn">Robonn</a>.</p>
 </div>
+<form class="panel note" id="note" hidden aria-label="Suggest a change">
+  <div id="note-write">
+    <div class="light" role="group" aria-labelledby="note-label">
+      <span id="note-label">Suggest a change</span>
+      <button type="button" data-pen="draw" aria-pressed="true" title="Draw on the map; two fingers or the wheel move and zoom">Draw</button>
+      <button type="button" data-pen="move" aria-pressed="false" title="Drag the map">Move</button>
+      <button type="button" id="undo" title="Remove the last line" disabled>Undo</button>
+    </div>
+    <label class="sr" for="comment">What should we improve or add here?</label>
+    <textarea id="comment" rows="3" maxlength="1000" required placeholder="What should we improve or add here?"></textarea>
+    <p>Draw on the map to show the place. Your comment becomes a public issue on GitHub, so you need a
+      GitHub account.</p>
+    <p id="note-error" role="alert"></p>
+    <div class="light">
+      <span></span>
+      <button type="button" id="note-cancel">Cancel</button>
+      <button type="submit" id="note-send">Continue on GitHub</button>
+    </div>
+  </div>
+  <div class="light" id="note-sent" hidden>
+    <span>Press “Create” on GitHub to send your comment. <a id="note-link" target="_blank" rel="noopener">Open GitHub again</a></span>
+    <button type="button" id="note-close">Close</button>
+  </div>
+</form>
 <p class="legal"><a href="https://robonn.de/privacy.html#impressum">Impressum</a> · <a href="https://robonn.de/privacy.html">Privacy</a></p>
 <div class="sr" id="say" aria-live="polite"></div>
 
@@ -135,6 +178,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visibl
   const SEARCH_URL = "{{search_url}}";
   const PALETTE_URL = "{{palette_url}}";  // day colours and what they turn into at night
   const WEATHER_URL = "{{weather_url}}";  // the weather over Bonn now, renewed every 15 minutes
+  const ISSUES_URL = "{{issues_url}}";    // GitHub's form for a new issue, opened for a visitor's comment
 
   const MAXL = Math.max(...Object.keys(LEVELS).map(Number));
   const SCALES = [4, 2, 1];         // scales the view rests on: pixels stay whole
@@ -186,19 +230,20 @@ a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visibl
     return [P * (e - n) - ORIGIN[0], -0.5 * P * (e + n) - ZK * P * Z0 - ORIGIN[1]];
   }
   // "day" or "night" after that fixes the light; without it the light follows the sun. "clear"
-  // at the end turns the weather off.
+  // at the end turns the weather off. "&d=" adds a drawing (see "drawing on the map").
   function readHash() {
-    const m = /^#(\d{6}(?:\.\d+)?),(\d{7}(?:\.\d+)?),([\d.]+)(?:,(day|night))?(,clear)?$/.exec(location.hash);
+    const m = /^#(\d{6}(?:\.\d+)?),(\d{7}(?:\.\d+)?),([\d.]+)(?:,(day|night))?(,clear)?(?:&d=([\w-]{1,2000}))?$/.exec(location.hash);
     if (!m) return null;
     const [x, y] = toMap(+m[1], +m[2]);
-    return { x, y, s: nearestScale(+m[3]), light: m[4] || "auto", weather: m[5] ? "clear" : "live" };
+    return { x, y, s: nearestScale(+m[3]), light: m[4] || "auto", weather: m[5] ? "clear" : "live", drawing: m[6] || "" };
   }
   let lastHash = "";
   function writeHash() {
     const [e, n] = toWorld(view.x, view.y);
     // Centimetres: enough for a link to open on the very same pixels.
     const h = "#" + +e.toFixed(2) + "," + +n.toFixed(2) + "," + +view.s.toFixed(6) +
-      (light.mode === "auto" ? "" : "," + light.mode) + (sky.mode === "clear" ? ",clear" : "");
+      (light.mode === "auto" ? "" : "," + light.mode) + (sky.mode === "clear" ? ",clear" : "") +
+      (ink.link ? "&d=" + ink.link : "");
     if (h !== lastHash) { lastHash = h; history.replaceState(null, "", h); }
   }
 
@@ -280,6 +325,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visibl
     for (const [c, l, px, py] of finer) put(c, l, px, py, left, top);
     for (const [t, x, y] of fine) put(t, L, x, y, left, top);
     if (sky.now && (sky.now.ground || still.matches)) paintSky(performance.now());  // moves with the map
+    paintInk();
   }
 
   // --- day and night -----------------------------------------------------------------------------
@@ -563,9 +609,138 @@ a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visibl
     canvas.width = Math.round(vw * dpr); canvas.height = Math.round(vh * dpr);
     skyCanvas.width = Math.ceil(vw / 2); skyCanvas.height = Math.ceil(vh / 2);
     skyCanvas.style.width = 2 * skyCanvas.width + "px"; skyCanvas.style.height = 2 * skyCanvas.height + "px";
+    inkCanvas.width = canvas.width; inkCanvas.height = canvas.height;
     snapCentre();
     draw();
     if (sky.now) paintSky(performance.now());
+  }
+
+  // --- drawing on the map ------------------------------------------------------------------------
+  // Visitors draw to show what a suggestion is about. A line is a list of points in EPSG:25832
+  // metres, so it stays on its place when the view moves, and in links after a new render.
+  const inkCanvas = document.createElement("canvas");
+  map.appendChild(inkCanvas);
+  const pen = inkCanvas.getContext("2d");
+  const ink = { lines: [], live: null, link: "" };   // link: the drawing that came with the address
+  const LINK_MAX = 2000;                             // characters of a drawing in a link
+
+  function paintInk() {
+    const lines = ink.live ? [...ink.lines, ink.live] : ink.lines;
+    inkCanvas.hidden = !lines.length;
+    if (!lines.length) return;
+    pen.setTransform(1, 0, 0, 1, 0, 0);
+    pen.clearRect(0, 0, inkCanvas.width, inkCanvas.height);
+    pen.setTransform(dpr, 0, 0, dpr, 0, 0);
+    pen.lineCap = pen.lineJoin = "round";
+    pen.beginPath();
+    for (const { at } of lines)
+      at.forEach((p, i) => {
+        const [mx, my] = toMap(p[0], p[1]);
+        const x = (mx - view.x) * view.s + vw / 2, y = (my - view.y) * view.s + vh / 2;
+        if (!i) pen.moveTo(x, y);
+        pen.lineTo(x + (at.length === 1 ? 0.01 : 0), y);      // a tap leaves a dot
+      });
+    for (const [colour, width] of [["#fff", 9], ["#e6007e", 5]]) {
+      pen.strokeStyle = colour; pen.lineWidth = width; pen.stroke();
+    }
+  }
+  // The same line with fewer points, none of them more than tol screen px off (Douglas-Peucker).
+  function thin(line, tol) {
+    const m = line.at.map(p => toMap(p[0], p[1])), keep = new Set([0, m.length - 1]), todo = [[0, m.length - 1]];
+    while (todo.length) {
+      const [a, b] = todo.pop(), [ax, ay] = m[a], dx = m[b][0] - ax, dy = m[b][1] - ay, len = dx * dx + dy * dy;
+      let far = tol / line.s, at = -1;
+      for (let i = a + 1; i < b; i++) {
+        const px = m[i][0] - ax, py = m[i][1] - ay, k = len ? clamp((px * dx + py * dy) / len, 0, 1) : 0;
+        const d = Math.hypot(px - k * dx, py - k * dy);
+        if (d > far) { far = d; at = i; }
+      }
+      if (at > 0) { keep.add(at); todo.push([a, at], [at, b]); }
+    }
+    return { s: line.s, at: line.at.filter((_, i) => keep.has(i)) };
+  }
+  // A drawing as text for a link: version 1, the step size 0.02 m * 2^k, the number of lines, then
+  // for each line its number of points and the steps from point to point, and a 0, in base64url.
+  // The step is at most half a screen pixel at the scale of the drawing. The 0 makes the text end
+  // in "A", because some programs cut a final "_" or "-" off a link.
+  const HOME = [366000, 5620000];
+  function pack(lines) {
+    const k = Math.max(0, Math.floor(Math.log2(0.5 / P / Math.max(...lines.map(l => l.s)) / 0.02)));
+    const unit = 0.02 * 2 ** k, bytes = [1, k];
+    const put = v => { for (; v > 127; v = Math.floor(v / 128)) bytes.push(128 + v % 128); bytes.push(v); };
+    let last = [0, 0];
+    put(lines.length);
+    for (const { at } of lines) {
+      put(at.length);
+      for (const p of at) {
+        const now = p.map((v, i) => Math.round((v - HOME[i]) / unit));
+        now.forEach((v, i) => { const d = v - last[i]; put(d < 0 ? -2 * d - 1 : 2 * d); });
+        last = now;
+      }
+    }
+    bytes.push(0);
+    return btoa(bytes.map(b => String.fromCharCode(b)).join("")).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+  function unpack(text) {                            // null for anything that pack() did not write
+    try {
+      const bytes = [...atob(text.replace(/-/g, "+").replace(/_/g, "/"))].map(c => c.charCodeAt(0));
+      let i = 2;
+      const get = () => {
+        let v = 0;
+        for (let f = 1; ; f *= 128) {
+          if (i >= bytes.length || f > 2 ** 35) throw 0;
+          const b = bytes[i++];
+          v += (b & 127) * f;
+          if (b < 128) return v;
+        }
+      };
+      if (bytes[0] !== 1 || bytes[1] > 12) return null;
+      const unit = 0.02 * 2 ** bytes[1], lines = [], last = [0, 0];
+      for (let n = get(); n > 0; n--) {
+        const at = [];
+        for (let m = get(); m > 0; m--) {
+          for (const j of [0, 1]) { const z = get(); last[j] += z % 2 ? -(z + 1) / 2 : z / 2; }
+          const p = last.map((v, j) => HOME[j] + v * unit), [x, y] = toMap(p[0], p[1]);
+          if (x < BOUNDS[0] - 4000 || x > BOUNDS[2] + 4000 || y < BOUNDS[1] - 4000 || y > BOUNDS[3] + 4000) return null;
+          at.push(p);
+        }
+        if (!at.length) return null;
+        lines.push({ s: 1, at });
+      }
+      return lines.length && bytes[i] === 0 && i === bytes.length - 1 ? lines : null;
+    } catch { return null; }
+  }
+  function showLinked(text) {
+    const lines = text ? unpack(text) : null;
+    ink.lines = lines || [];
+    ink.link = lines ? text : "";
+    document.getElementById("unlink").hidden = !lines;
+    redraw();
+  }
+
+  function penDown(e) { ink.live = { id: e.pointerId, s: view.s, way: 0, at: [] }; penMove(e); }
+  function penMove(e) {
+    const r = map.getBoundingClientRect(), live = ink.live;
+    const seen = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+    for (const c of seen.length ? seen : [e]) {
+      live.at.push(toWorld(view.x + (c.clientX - r.left - vw / 2) / view.s, view.y + (c.clientY - r.top - vh / 2) / view.s));
+      if (live.from) live.way += Math.hypot(c.clientX - live.from[0], c.clientY - live.from[1]);
+      live.from = [c.clientX, c.clientY];
+    }
+    redraw();
+  }
+  function penUp(drop) {
+    const live = ink.live;
+    ink.live = null;
+    redraw();
+    if (drop) return;
+    const line = live.way < 4 ? { s: live.s, at: live.at.slice(0, 1) } : thin(live, 0.75);
+    // A long drawing loses detail before it loses lines, and the visitor sees what we get.
+    for (const tol of [0, 1.5, 3, 6]) {
+      const lines = [...ink.lines, line].map(l => tol ? thin(l, tol) : l);
+      if (pack(lines).length <= LINK_MAX) { ink.lines = lines; noteChanged(); return; }
+    }
+    document.getElementById("note-error").textContent = "The drawing is full. Undo a line to draw another one.";
   }
 
   // --- motion: animations, and resting on a whole scale ----------------------------------------
@@ -639,6 +814,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visibl
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     map.classList.add("dragging");
     if (anim) { cancelAnimationFrame(anim.id); anim = null; }
+    if (ink.live) penUp(ink.live.way < 24);          // a second finger: the first one meant to pinch
+    else if (drawing && pointers.size === 1 && e.button === 0) penDown(e);
     if (pointers.size === 2) {
       const [a, b] = [...pointers.values()];
       pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), s: view.s };
@@ -650,6 +827,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visibl
     if (!prev) return;
     const now = { x: e.clientX, y: e.clientY };
     pointers.set(e.pointerId, now);
+    if (ink.live) { penMove(e); return; }
     const r = map.getBoundingClientRect();
     if (pointers.size === 1) {
       view.x -= (now.x - prev.x) / view.s;
@@ -666,6 +844,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visibl
     redraw();
   });
   const release = e => {
+    if (ink.live && ink.live.id === e.pointerId) penUp(e.type === "pointercancel");
     pointers.delete(e.pointerId);
     if (pointers.size < 2) pinch = null;
     if (pointers.size === 0) { map.classList.remove("dragging"); restSoon(0); }
@@ -691,17 +870,19 @@ a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visibl
     restSoon();
   }, { passive: false });
   map.addEventListener("dblclick", e => {
+    if (drawing) return;
     const r = map.getBoundingClientRect();
     zoomStep(1, e.clientX - r.left, e.clientY - r.top);
   });
   // Keys work page-wide while no field has focus.
   window.addEventListener("keydown", e => {
+    if (!note.hidden && e.key === "z" && (e.ctrlKey || e.metaKey) && e.target !== comment) { e.preventDefault(); undo(); return; }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.target.closest && e.target.closest("input, textarea, select, .panel button, .panel summary")) {
-      if (e.key === "Escape") closeMenu(true);
+      if (e.key === "Escape") leave();
       return;
     }
-    if (e.key === "Escape") { closeMenu(true); return; }
+    if (e.key === "Escape") { leave(); return; }
     const step = 120 / view.s;
     const pan = (dx, dy) => animate({ s: view.s, x: view.x + dx, y: view.y + dy }, 120);
     const keys = {
@@ -717,6 +898,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visibl
     if (!v) return;
     if (v.light !== light.mode) setLight(v.light);
     if (v.weather !== sky.mode) setSky(v.weather);
+    if (note.hidden && v.drawing !== ink.link) showLinked(v.drawing);
     animate(v, 300);
   });
 
@@ -852,6 +1034,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visibl
     c.drawImage(canvas, 0, 0);
     c.imageSmoothingEnabled = false;
     if (sky.now) c.drawImage(skyCanvas, 0, 0, 2 * dpr * skyCanvas.width, 2 * dpr * skyCanvas.height);
+    if (!inkCanvas.hidden) c.drawImage(inkCanvas, 0, 0);
     const fs = Math.round(12 * dpr);
     c.font = fs + "px system-ui, sans-serif";
     const lines = [""];                                  // the credit, in as many lines as it needs
@@ -882,12 +1065,96 @@ a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visibl
     }, "image/png");
   });
 
+  // --- suggest a change ------------------------------------------------------------------------------
+  // Opens GitHub's form for a new issue in a new tab, filled with the comment and a link to the place
+  // and the drawing. The visitor sends it there. This page itself sends nothing.
+  const note = document.getElementById("note"), comment = document.getElementById("comment");
+  const noteError = document.getElementById("note-error"), noteLink = document.getElementById("note-link");
+  // A visitor who must log in first is sent on with the whole address encoded once more. GitHub
+  // refuses addresses that are then longer than about 7,000 characters (measured 2026-12-15).
+  const ISSUE_MAX = 5900;
+  let drawing = false;
+  function setPen(on) {
+    drawing = on;
+    map.classList.toggle("pen", on);
+    document.querySelectorAll("[data-pen]").forEach(b => b.setAttribute("aria-pressed", String((b.dataset.pen === "draw") === on)));
+  }
+  function noteChanged() {
+    document.getElementById("undo").disabled = !ink.lines.length;
+    noteError.textContent = "";
+  }
+  function undo() { ink.lines.pop(); noteChanged(); redraw(); }
+  function sent(yes) {
+    document.getElementById("note-write").hidden = yes;
+    document.getElementById("note-sent").hidden = !yes;
+  }
+  function openNote() {
+    closeMenu(false);
+    showLinked("");
+    writeHash();
+    noteChanged();
+    sent(false);
+    setPen(true);
+    note.hidden = false; btn.hidden = true;
+    document.querySelector("[data-pen=draw]").focus();
+  }
+  function closeNote(ask) {
+    if (ask && (comment.value.trim() || ink.lines.length) && !confirm("Discard your comment?")) return;
+    ink.live = null; ink.lines = []; comment.value = "";
+    setPen(false);
+    note.hidden = true; btn.hidden = false; btn.focus();
+    redraw();
+  }
+  function leave() {
+    if (note.hidden) closeMenu(true); else closeNote(document.getElementById("note-sent").hidden);
+  }
+  // Where the issue's link opens: on the drawing, at its scale or the next one that shows all of it.
+  function noteView() {
+    let { x, y, s } = view;
+    if (ink.lines.length) {
+      const m = ink.lines.flatMap(l => l.at.map(p => toMap(p[0], p[1]))), xs = m.map(p => p[0]), ys = m.map(p => p[1]);
+      const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+      x = (x0 + x1) / 2; y = (y0 + y1) / 2; s = nearestScale(ink.lines[ink.lines.length - 1].s);
+      s = SCALES.find(v => v <= s && (x1 - x0) * v <= 900 && (y1 - y0) * v <= 500) || SMIN;
+    }
+    const [e, n] = toWorld(x, y);
+    return +e.toFixed(2) + "," + +n.toFixed(2) + "," + +nearestScale(s).toFixed(6) + (light.t > 0.5 ? ",night" : ",day");
+  }
+  note.addEventListener("submit", ev => {
+    ev.preventDefault();
+    const text = comment.value.trim(), title = [...text.replace(/\s+/g, " ")];
+    if (!text) { comment.value = ""; comment.reportValidity(); return; }
+    const place = location.origin + location.pathname + "#" + noteView() + (ink.lines.length ? "&d=" + pack(ink.lines) : "");
+    const url = ISSUES_URL + "?" + new URLSearchParams({
+      title: "User Comment: " + title.slice(0, 60).join("") + (title.length > 60 ? "…" : ""),
+      body: text + "\n\n[See it on the map](" + place + ")\n",
+    });
+    if (encodeURIComponent(url).length > ISSUE_MAX) {
+      noteError.textContent = "This is too long for GitHub. Please shorten the comment or undo a line.";
+      return;
+    }
+    noteError.textContent = "";
+    noteLink.href = url;
+    noteLink.click();
+    sent(true);
+    setPen(false);
+    say("Press Create on GitHub to send your comment.");
+    document.getElementById("note-close").focus();
+  });
+  document.querySelectorAll("[data-pen]").forEach(b => b.addEventListener("click", () => setPen(b.dataset.pen === "draw")));
+  document.getElementById("undo").addEventListener("click", undo);
+  document.getElementById("note-cancel").addEventListener("click", () => closeNote(true));
+  document.getElementById("note-close").addEventListener("click", () => closeNote(false));
+  document.getElementById("suggest").addEventListener("click", openNote);
+  document.getElementById("unlink").addEventListener("click", () => { showLinked(""); writeHash(); closeMenu(true); });
+  if (!ISSUES_URL) document.getElementById("suggest").hidden = true;
+
   // --- start -----------------------------------------------------------------------------------------
   const linked = readHash();
   if (linked) { Object.assign(view, { x: linked.x, y: linked.y, s: linked.s }); light.mode = linked.light; sky.mode = linked.weather; }
   new ResizeObserver(resize).observe(map);
   resize();
-  if (linked) lastHash = location.hash;
+  if (linked) { lastHash = location.hash; showLinked(linked.drawing); }
   loadPalette();
   setSky(sky.mode);
   loadSky();

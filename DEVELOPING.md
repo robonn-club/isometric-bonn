@@ -50,10 +50,14 @@ bottom-left corner and one small Impressum link in the bottom-right.
   on a whole pixel scale, so pixels stay crisp.
 - **Links.** At rest the address shows the view as `#e,n,scale`, in EPSG:25832 metres at 60 m
   above sea level, with `,day` or `,night` when the light is fixed and `,clear` when the weather
-  is off. Opening such a link shows the same pixels.
+  is off. Opening such a link shows the same pixels. `&d=` at the end carries a drawing.
 - **Menu.** It holds search, the light (auto, day or night), the weather (live or clear), "Save
   picture of this view" (a PNG with a credit line), a list of places by district for keyboard
   and screen-reader users, and the data credit.
+- **Suggestions (switched off).** "Suggest a change" lets visitors draw on the map and write a
+  comment, which opens as a prepared GitHub issue, "User Comment: …". It stays hidden while
+  `ISSUES_URL` in `demo.py` is empty. A drawing is stored as points in EPSG:25832 metres, at most
+  2,000 characters long, so it keeps its place after a new render.
 - **Night.** On auto, the page computes the sun's height over Bonn and blends from day to night
   while the sun sinks from 6° above the horizon to 6° below. Night is a colour swap of the same
   tiles: `palette.json` gives each tile colour its night colour and the colour of its lit twin

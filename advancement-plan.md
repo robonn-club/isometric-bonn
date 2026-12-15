@@ -120,6 +120,12 @@ scheduled GitHub Action runs every 15 minutes. It reads robots.txt, then two DWD
 - **Credit and privacy.** The credits name DWD. The privacy page gains one line, since visitors
   fetch only from two GitHub addresses.
 
+### Later: visitors say what comes next
+
+"Suggest a change" lets visitors draw on the map and write a comment. It is built but switched off
+(Kaya, 2026-12-15), because sending a comment needs a GitHub account today. A later version may
+use Supabase and Cloudflare, so that visitors need no account.
+
 ### Stage 4: rules paint more detail where the eye looks first
 
 These five rules add the most visible richness for their cost. Each one is tested on Poppelsdorf

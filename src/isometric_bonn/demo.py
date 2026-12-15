@@ -22,6 +22,9 @@ from .rasters import mosaic
 IMAGES = ("ramp", "flat", "photo")
 # One small file on this repository's branch `weather`, renewed every 15 minutes (weather/README.md).
 WEATHER_URL = "https://raw.githubusercontent.com/robonn-club/isometric-bonn/weather/weather.json"
+# GitHub's form for a new issue, which the page can fill with a visitor's comment and drawing.
+# Empty: "Suggest a change" is switched off. On: "https://github.com/robonn-club/isometric-bonn/issues/new"
+ISSUES_URL = ""
 
 
 def _font(path: Path) -> str:
@@ -181,7 +184,7 @@ def build_city_viewer(area: dict, style: dict, root: Path, out: Path, look: str 
     swap = night.palette(ramps, style["look"]["night"])
     (out / "viewer" / "palette.json").write_text(json.dumps(swap, separators=(",", ":")))
     local = dict(values, tile_px=TILE, url=f"../tiles/{look}/{{z}}/{{x}}_{{y}}.webp", search_url="search.json",
-                 palette_url="palette.json", weather_url=WEATHER_URL,
+                 palette_url="palette.json", weather_url=WEATHER_URL, issues_url=ISSUES_URL,
                  levels=json.dumps({str(k): [f"{x}_{y}" for x, y in v] for k, v in levels.items()}))
     (out / "viewer" / "index.html").write_text(_wrap(_fill(template, local)))
 
@@ -193,6 +196,7 @@ def build_city_viewer(area: dict, style: dict, root: Path, out: Path, look: str 
     if budget:
         sheets = preview_subset(sheets, pack_dir, start, TILE * 4, float(budget))
     prev = dict(values, tile_px=TILE * 4, url="pack/{z}/{x}_{y}.webp", search_url="", palette_url="", weather_url="",
+                issues_url="",
                 levels=json.dumps({str(k): [f"{x}_{y}" for x, y in v] for k, v in sheets.items()}))
     page = _fill(template, prev)
     (out / "preview" / "page.html").write_text(page)
