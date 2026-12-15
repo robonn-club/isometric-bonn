@@ -18,7 +18,7 @@ from pathlib import Path
 import numpy as np
 import shapely
 
-from . import churches, fetch
+from . import churches, dlm, fetch, landuse
 from .projection import TILE, Camera, tile_index, tile_origin
 
 DVG1_ZIP = "vkg/dvg/dvg1/dvg1_EPSG25832_Shape.zip"
@@ -187,7 +187,7 @@ def run(area: dict, style: dict, ramps: dict, data_dir: Path, out_root: Path, wo
     import multiprocessing as mp
 
     from . import scene
-    from .style import marks
+    from .style import kept
     from .tiles import build_pyramid
 
     cam = Camera(float(style["camera"]["px_per_m"]))
@@ -220,6 +220,10 @@ def run(area: dict, style: dict, ramps: dict, data_dir: Path, out_root: Path, wo
     log(f"churches: towers on {len(tab['tower_gid'])} buildings, {len(tab['cross_gid'])} crosses "
         f"({time.time() - t_c:.0f} s)")
 
+    # Shared inputs the workers below would otherwise all prepare at once.
+    landuse.load(data_dir)
+    dlm.load(data_dir)
+
     # Dormers per LoD2 tile, before the windows, so no two workers build the same table.
     t_d = time.time()
     with mp.get_context("fork").Pool(workers, maxtasksperchild=4) as pool:
@@ -230,6 +234,12 @@ def run(area: dict, style: dict, ramps: dict, data_dir: Path, out_root: Path, wo
     with mp.get_context("fork").Pool(workers, maxtasksperchild=8) as pool:
         counts = pool.map(_lamp_job, [(str(data_dir), te, tn, style["render"]) for te, tn in sorted(need)])
     log(f"lamps: {sum(counts)} on {len(counts)} tiles ({time.time() - t_l:.0f} s)")
+
+    # The Rhine's banks and the streets per 1 km tile.
+    t_w = time.time()
+    with mp.get_context("fork").Pool(workers, maxtasksperchild=4) as pool:
+        pool.map(_ground_job, [(str(data_dir), te, tn, style["render"]) for te, tn in sorted(need)])
+    log(f"banks and streets: {len(need)} tiles ({time.time() - t_w:.0f} s)")
 
     prog = load_progress(out)
     todo = [(ox, oy) for ox, oy in wins if f"{ox}_{oy}" not in prog["done"]]
@@ -251,7 +261,8 @@ def run(area: dict, style: dict, ramps: dict, data_dir: Path, out_root: Path, wo
                 f"(about {rate * (len(jobs) - i) / 60:.0f} min left)")
     if len(prog["done"]) >= len(wins):
         for look in looks:
-            top = build_pyramid(out / "tiles" / look, log=lambda s: log(f"  {look} {s}"), keep=marks(ramps))
+            top = build_pyramid(out / "tiles" / look, log=lambda s: log(f"  {look} {s}"),
+                                keep=lambda level: kept(ramps, level))
             log(f"{look}: pyramid of {top + 1} levels")
     return out
 
@@ -261,6 +272,13 @@ def _lamp_job(job) -> int:
     from .scene import lamp_dir
     data, te, tn, cfg = job
     return len(lamps.cached_table(Path(data), lamp_dir(Path(data)), te, tn, cfg)["en"])
+
+
+def _ground_job(job) -> None:
+    from . import shore, ways
+    data, te, tn, cfg = job
+    shore.cached_table(Path(data), te, tn, cfg)
+    ways.cached_table(Path(data), te, tn, cfg)
 
 
 def _dormer_job(job) -> int:

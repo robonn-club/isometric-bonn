@@ -33,7 +33,7 @@ xdg-open out/bonn/viewer/index.html
 ```
 
 This takes Bonn's boundary from DVG1, downloads the 1 km data tiles it needs (about 15 GB) and the
-cadastre's land use (74 MB), and renders 627 windows of 2048 × 1024 px, each with a 4 px overlap
+cadastre's land use (74 MB), reads Bonn's road and rail axes from the Basis-DLM, and renders 627 windows of 2048 × 1024 px, each with a 4 px overlap
 that is cropped so neighbours match exactly. Ground, trees and buildings outside the boundary are left out; the boundary gets a
 dark line. Then it builds the zoom levels and a viewer. Each worker needs about 2.5 GB of memory.
 The run can stop at any time: `out/bonn/progress.json` records finished windows, and the same
@@ -108,7 +108,17 @@ rendered images, so a re-render keeps them.
    comes from the crown's mean colour in the photo: red-leaved trees (copper beeches, blood plums)
    are copper, the rest light, middle or dark green by brightness. Car-sized
    blobs on roads and car parks become small cars in the photo's colour. Bridges and other raised
-   structures LoD2 lacks become floating decks. LoD2 often ends a church at its nave roof, so where
+   structures LoD2 lacks become floating decks.
+
+   The Rhine ends where the photo's infrared shows water to end (`shore.py`). Under bridges and in
+   deep shade the terrain decides: ground 0.5 m above the river is bank. Ships in the photo become
+   simple boats, and bridges without a motorway get lamps.
+
+   Streets and railways follow surveyed axes (`ways.py`, `dlm.py`). Classified roads mostly have a
+   measured width; local streets get 3.25 m per lane. The rest of the street area along its
+   edge is pavement. The data holds main tracks only, so sidings stay plain ballast.
+
+   LoD2 often ends a church at its nave roof, so where
    nDOM50 rises well above a church and above everything LoD2 has for it, a tower is added: a shaft
    to the measured top of its walls and a spire to the measured tip (the Münster's crossing tower,
    the Kreuzkirche, the twin towers of the Namen-Jesu-Kirche). LoD2 has no dormers either: where
@@ -123,7 +133,7 @@ rendered images, so a re-render keeps them.
    low roofs, the sun on walls, roof slopes and crowns, each roof's family from the photo, walls
    (mostly white or cream render, some clinker, a few pastel fronts) and windows (with sills)
    from the building's use; a dormer's front gets one window. Roads are clean asphalt that keeps only the
-   photo's thin bright lines (markings, crossings, rails); ridges get a highlight, solar panels
+   photo's thin bright lines (markings, crossings); ridges get a highlight, solar panels
    show in rows. Churches (church, chapel, monastery and other religious buildings in the
    cadastre's use codes) get their own look so the eye finds them: pale stone walls, tall
    pointed windows, slate-blue roofs (copper stays copper) and a gold cross. Church buildings
@@ -133,6 +143,8 @@ rendered images, so a re-render keeps them.
    Outlines on silhouettes and between crowns.
 5. **Tiles.** 512 px lossless WebP, indexed from Bonn's corner; zoomed-out images keep the most
    common colour of each 2 × 2 block, so they stay on the palette.
+   Church crosses, the Rhine's bank, the city limit and railway tracks win their blocks, so thin
+   lines stay whole (`style.kept`).
 
 ## Layout
 
@@ -147,6 +159,8 @@ src/isometric_bonn/
   trees.py      single crowns and their colours           churches.py   towers LoD2 lacks, crosses
   dormers.py    dormers LoD2 lacks                        cars.py       cars from the height model
   landuse.py    the cadastre's land use                   city.py       all of Bonn in windows
+  shore.py      the Rhine's bank, boats, bridge lamps     dlm.py        road and rail axes (Basis-DLM)
+  ways.py       carriageways, pavements, tracks
   style.py      the three looks                           tiles.py      tiles and zoom levels
   demo.py       the comparison page                       cli.py        `isobonn`
 viewer/         page template and self-hosted fonts (SIL OFL)

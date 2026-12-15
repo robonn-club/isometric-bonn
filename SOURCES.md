@@ -10,18 +10,25 @@ Nordrhein-Westfalen, Bezirksregierung Köln, Geobasis NRW. EPSG:25832, heights i
 
 | Product | What we take from it | Files | Survey date (product metadata) | Licence |
 | --- | --- | --- | --- | --- |
-| LoD2 CityGML | Roofs, walls and ground footprints; building function and height. Addresses are never read. | `LoD2_32_<e>_<n>_1_NW.gml`; 247 tiles for all of Bonn | file timestamps 2026-05-26 | dl-de/zero-2-0 |
+| LoD2 CityGML | Roofs, walls and ground footprints; building function and height; the bridges. Addresses are never read. | `LoD2_32_<e>_<n>_1_NW.gml`; 247 tiles for all of Bonn | file timestamps 2026-05-26 | dl-de/zero-2-0 |
 | DGM1 GeoTIFF | Bare-ground height, 1 m grid | `dgm1_32_…_1_nw_2021.tif` | 2021-12-22 (`dgm1_meta.zip`) | dl-de/zero-2-0 expected; **to confirm** |
 | nDOM50 GeoTIFF | Height above ground, 0.5 m grid: tree crowns | `ndom50_32…_1_nw_2025.tif` | surface 2025-05-01, ground 2021-12-22 (`ndom50_meta.zip`) | dl-de/zero-2-0 expected; **to confirm** |
-| DOP10 JPEG 2000 | Aerial photo, red, green, blue and infrared, read at 40 cm | `dop10rgbi_32_…_1_nw_2025.jp2` | flown 2025-05-01, rectified on the image-based surface model (`dop_meta.zip`) | dl-de/zero-2-0 expected; **to confirm** |
+| DOP10 JPEG 2000 | Aerial photo, red, green, blue and infrared, read at 40 cm. Its infrared sets the Rhine's waterline, and it shows the ships on the river | `dop10rgbi_32_…_1_nw_2025.jp2` | flown 2025-05-01, rectified on the image-based surface model (`dop_meta.zip`) | dl-de/zero-2-0 expected; **to confirm** |
 | DVG1 Shape | Bonn's city boundary (municipality key 05314000, `dvg1gem_nw`) | `dvg1_EPSG25832_Shape.zip`, one statewide file | boundaries as of 2025-11-12 | dl-de/zero-2-0 expected; **to confirm** |
 | ALKIS Grundrissdaten vereinfacht (GeoPackage) | Land use (layer `Nutzung`: road, path, rail, water, forest type, field, park, sports, cemetery). Street lamps are placed by rule along its road edges, since Bonn publishes no lamp positions that we found. For search, also the names of land uses, of the 21 Gemarkungen (`KatasterBezirk`) and of public buildings (`GebauedeBauwerk`; homes left out). The parcel layers and every address column are never read. | `gru_vereinf_05314000_Bonn_EPSG25832_GeoPackage.zip` | land use updated 2024-10-15 to 2026-06-30 | dl-de/zero-2-0 expected; **to confirm** |
+| Basis-DLM Shape | Road axes with class, lanes and measured width; railway axes with the number of tracks; which of them run on bridges or in tunnels. Only Bonn's part is read, by byte ranges, and kept as `data/dlm/axes_bonn_v1.npz` (0.9 MB). | `basis-dlm_EPSG25832_Shape.zip`, one statewide file of 4.7 GB | file timestamp 2026-11-18 | dl-de/zero-2-0 expected; **to confirm** |
 
 **To confirm:** the products' metadata files (`*_meta.zip`, read 2026-11-11) list owner, dates and
-camera but carry no licence field. The licence for DGM1, nDOM50, DOP10, DVG1 and the cadastre still needs a person to
-read it on the products' pages (the plan's Phase 0 task). The licence text:
+camera but carry no licence field. The licence for DGM1, nDOM50, DOP10, DVG1, the
+Basis-DLM and the cadastre still needs a person to read it on the products' pages (the plan's Phase 0 task). The licence text:
 [Datenlizenz Deutschland – Zero – Version 2.0](https://www.govdata.de/dl-de/zero-2-0). It sets no
 conditions, so a credit is optional; the map credits Geobasis NRW anyway.
+
+### The Rhine shows the water level of the photo's day
+
+The bank is the waterline in the aerial photo of 2025-05-01. The cadastre's river runs higher up
+the bank and covers the gravel, so it only says where to look. Ships and landing stages are those
+the photo shows; they are drawn as simple boats.
 
 ## Planned, not yet used
 
@@ -33,7 +40,6 @@ conditions, so a credit is optional; the map credits Geobasis NRW anyway.
 
 - **OpenStreetMap:** not needed for the picture, which avoids ODbL duties.
 - **3D-Mesh NW:** kept for a possible AI upgrade only; its streaming host disallows robots.
-- **Basis-DLM:** planned for water, dropped on 2026-11-30; the cadastre's land use has the water.
 - **Google 3D tiles:** their terms restrict caching, offline use and derived works.
 - **Bonn in 3D ([3d.bonn.de](https://3d.bonn.de)):** the city's textured mesh (flight of
   2022-09-12) and oblique photos. The viewer only streams them. Neither is on opendata.bonn.de or

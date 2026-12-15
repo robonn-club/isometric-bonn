@@ -28,7 +28,7 @@ from scipy import ndimage
 from scipy.spatial import cKDTree
 
 from .projection import sun_vector
-from . import churches, lamps, night
+from . import churches, lamps, night, ways
 from . import landuse as lu_
 from .scene import CAR, DECK, GROUND, LAMP, ROOF, TREE, TRUNK, WALL, WATER
 
@@ -167,7 +167,11 @@ def stylise(layers: dict, meta: dict, ramps: dict, cfg: dict, look: str = "ramp"
 
     # Then the cadastre's land use says what the ground is, where it says it.
     sub = layers.get("sub", np.zeros(mat.shape, np.uint8))
-    mark = layers.get("mark", np.zeros(mat.shape, bool)) & gnd
+    none = np.zeros(mat.shape, bool)
+    span = layers.get("span", none)  # the top of a bridge
+    track = layers.get("track", np.zeros(mat.shape, np.uint8))
+    floor = gnd | span
+    mark = layers.get("mark", none) & floor
     green = ndvi > gcfg["grass_ndvi"]
 
     def paint(mask, name, lohi, flat, smooth=None):
@@ -177,22 +181,42 @@ def stylise(layers: dict, meta: dict, ramps: dict, cfg: dict, look: str = "ramp"
         step[mask] = _levels(src[mask], *lohi, n) if use_photo else flat
 
     road_l = ndimage.median_filter(luma, size=5)
-    asphalt = gnd & np.isin(sub, [lu_.ROAD, lu_.PARKING]) & ~green
+    # A carriageway is asphalt even where the photo shows the leaves above it.
+    asphalt = (floor & (sub == lu_.ROAD)) | (gnd & (sub == lu_.PARKING) & ~green)
+    road_l = np.where(green, np.mean(cfg["road"]["asphalt_luma"]), road_l)
     paint(asphalt, "asphalt", cfg["road"]["asphalt_luma"], 2, road_l)
     paint(gnd & (sub == lu_.PATH) & ~green, "path", gcfg["paving_luma"], 2)
-    paint(gnd & (sub == lu_.SQUARE) & ~green, "plaza", gcfg["paving_luma"], 3)
-    paint(gnd & (sub == lu_.RAIL), "ballast", gcfg["paving_luma"], 1)
+    paint(gnd & np.isin(sub, (lu_.SQUARE, lu_.PEDESTRIAN)) & ~green, "plaza", gcfg["paving_luma"], 3)
+    walk = floor & (sub == lu_.PAVEMENT)
+    ramp[walk] = pal.rid("pavement")
+    step[walk] = 1
+    railbed = floor & (sub == lu_.RAIL)
+    paint(railbed, "ballast", gcfg["paving_luma"], 1, road_l)
+    # The dry river bed and the bare strips above it: gravel and stone.
+    paint(gnd & np.isin(sub, (lu_.SHORE, lu_.BARE)) & ~green, "shore", cfg["shore"]["luma"], 2, road_l)
     forest_floor = gnd & np.isin(sub, lu_.FOREST_CLASSES) & ~(ndvi > 0.35)
     paint(forest_floor, "forest_floor", gcfg["grass_luma"], 2)
     paint(gnd & (sub == lu_.FIELD) & (ndvi > 0.3), "crop", gcfg["grass_luma"], 2)
     paint(gnd & (sub == lu_.SPORTS) & green, "pitch", gcfg["grass_luma"], 3)
-    # Markings and rails: the photo's thin bright lines on paved ground.
-    rails = mark & (sub == lu_.RAIL)
-    lines = mark & ~rails & ~green
+    # Markings: the photo's thin bright lines on paved ground.
+    lines = mark & ~green
     ramp[lines] = pal.rid("marking")
     step[lines] = 1
+    # A light kerb where a carriageway ends at anything else on the ground.
+    road = floor & (sub == lu_.ROAD)
+    kerb = road & ndimage.binary_dilation(floor & ~road & (mat != WATER))
+    ramp[kerb] = pal.rid("pavement")
+    step[kerb] = 2
+    # Tracks (ways.py): a dark bed with sleepers and two rails; in a street the rails alone.
+    street = np.isin(sub, (lu_.ROAD, lu_.PAVEMENT, lu_.SQUARE, lu_.PEDESTRIAN, lu_.PARKING))
+    dek_top = (mat == DECK) & (normal[..., 2] > 0.6)
+    on = (floor & ~street) | dek_top
+    for code, name, s in ((ways.BED, "track", 0), (ways.SLEEPER, "track", 1)):
+        ramp[on & (track == code)] = pal.rid(name)
+        step[on & (track == code)] = s
+    rails = (floor | dek_top) & (track == ways.RAIL)
     ramp[rails] = pal.rid("rail")
-    step[rails] = 1
+    step[rails] = np.where(street[rails], 0, 1)
 
     # Bridges and other decks: the photo's asphalt on top, concrete on the sides.
     dek = mat == DECK
@@ -201,6 +225,9 @@ def stylise(layers: dict, meta: dict, ramps: dict, cfg: dict, look: str = "ramp"
     n_pave = pal.lengths[pal.rid("paving")]
     ramp[top] = pal.rid("paving")
     step[top] = _levels(gl[top], *gcfg["paving_luma"], n_pave) if use_photo else 6
+    top_rail = top & (track > 0)
+    ramp[top_rail] = np.where(track == ways.RAIL, pal.rid("rail"), pal.rid("track"))[top_rail]
+    step[top_rail] = np.where(track == ways.BED, 0, 1)[top_rail]
     ramp[side] = pal.rid("wall_concrete")
     step[side] = np.where(lam[side] > cfg["wall"]["lit"], 2, 1)
 
@@ -210,6 +237,16 @@ def stylise(layers: dict, meta: dict, ramps: dict, cfg: dict, look: str = "ramp"
     bank = wat & ~ndimage.binary_erosion(wat, border_value=1)
     step[wat] = 2
     step[bank] = 3
+    # The Rhine: lighter over the shallows, a dark line along the bank, and an even line
+    # where the city (and the map) ends in mid-river.
+    rhine = wat & np.isin(sub, (lu_.RIVER, lu_.SHALLOW))
+    step[rhine] = np.where(sub == lu_.SHALLOW, 3, 2)[rhine]
+    line = rhine & ndimage.binary_dilation(gnd, iterations=int(cfg["shore"]["line_px"]))
+    limit = rhine & ndimage.binary_dilation(mat == 0, iterations=int(cfg["shore"]["limit_px"]))
+    ramp[line] = pal.rid("bank")
+    step[line] = 0
+    ramp[limit] = pal.rid("limit")
+    step[limit] = 0
 
     # Trees: sun on the rounded crown; on crown tops, also the photo's light and dark crowns.
     # Steep crown sides take the sun only: there every pixel down a column would repeat the
@@ -255,7 +292,7 @@ def stylise(layers: dict, meta: dict, ramps: dict, cfg: dict, look: str = "ramp"
 
     # Roofs: a family and a base step per building from the photo, then the sun per slope.
     nb = len(layers["bld_function"])
-    roofs = (mat == ROOF) & (bld >= 0)
+    roofs = (mat == ROOF) & (bld >= 0) & ~span
     rcfg = cfg["roof"]
     fam, base = _roof_families(layers, pal, rcfg)
     fam = np.append(fam, pal.rid("roof_grey")).astype(np.int16)
@@ -319,12 +356,12 @@ def stylise(layers: dict, meta: dict, ramps: dict, cfg: dict, look: str = "ramp"
         step[sill] = 3  # a light sill under each window
         glow |= _lit_windows(layers, normal, win, wrow, wcol, bw, kinds, ncfg.get("lit_share", {}))
     glow |= head
-    glow |= _lamp_glow(layers, meta, gnd | top, ncfg)
+    glow |= _lamp_glow(layers, meta, floor | top, ncfg)
 
     # Shadows: steps down on ground, roofs, trees and water.
-    sh = shadow & (gnd | tre | roofs | top)
+    sh = shadow & (gnd | tre | roofs | top) & (track != ways.RAIL)
     step[sh] -= cfg["shadow_steps"]
-    step[shadow & wat] -= 1
+    step[shadow & wat & ~line & ~limit] -= 1
     step = np.maximum(step, 0)
 
     # One-pixel outlines on silhouettes, and between buildings.
@@ -482,6 +519,25 @@ def marks(ramps: dict) -> list[tuple[int, int, int]]:
     return [tuple(int(v) for v in c) for c in gold[::-1]]
 
 
+def lines(ramps: dict) -> list[tuple[int, int, int]]:
+    """Lines that should stay whole when zooming out: the city limit in the Rhine, its bank."""
+    pal = Palette.from_ramps(ramps)
+    return [tuple(int(v) for v in pal.rgb[pal.offsets[pal.rid(n)]]) for n in ("limit", "bank")]
+
+
+def kept(ramps: dict, level: int) -> list[tuple[int, int, int]]:
+    """Colours that win their blocks when level `level` is halved (tiles.build_pyramid).
+
+    At half and quarter size a cross still reads as one; further out it would only be gold
+    dust. The Rhine's lines last two levels longer, and so does the dark bed of a railway
+    track: its thin pale rails would break into dashes, the bed stays a line.
+    """
+    pal = Palette.from_ramps(ramps)
+    bed = [tuple(int(v) for v in pal.rgb[pal.offsets[pal.rid("track")]])]
+    return [*(marks(ramps) if level < 2 else ()), *(lines(ramps) if level < 4 else ()),
+            *(bed if level < 4 else ())]
+
+
 def _crosses(layers, ramp, step, pal):
     """Draw the crosses, each on a thin rod down to the visible spire, where nothing in
     front of the church top hides them."""
@@ -531,7 +587,7 @@ def _outlines(layers, cfg):
     flat = (mat == GROUND) | (mat == WATER)
     empty = np.pad(mat == 0, 1, constant_values=False)
     next_to_empty = empty[:-2, 1:-1] | empty[2:, 1:-1] | empty[1:-1, :-2] | empty[1:-1, 2:]
-    edge |= flat & next_to_empty
+    edge |= flat & next_to_empty & ~np.isin(layers.get("sub", mat), (lu_.RIVER, lu_.SHALLOW))
     return edge & ~tree, edge & tree
 
 

@@ -27,10 +27,14 @@ LICENCE = "dl-de/zero-2-0 (confirm from metadata)"
 # Classes in the `sub` layer of ground pixels.
 NONE, BUILT, ROAD, VERGE, PATH, SQUARE, PARKING, RAIL, WATER = 0, 1, 2, 3, 4, 5, 6, 7, 8
 FOREST, CONIFER, MIXED, FIELD, MEADOW, PARK, SPORTS, CEMETERY, BARE = 9, 10, 11, 12, 13, 14, 15, 16, 17
+PEDESTRIAN = 18  # a street without cars
+# Finer classes other modules set on top of the cadastre's: shore.py and ways.py.
+SHORE, RIVER, SHALLOW, PAVEMENT = 19, 20, 21, 22
 NAMES = {NONE: "none", BUILT: "built", ROAD: "road", VERGE: "verge", PATH: "path", SQUARE: "square",
          PARKING: "parking", RAIL: "rail", WATER: "water", FOREST: "forest", CONIFER: "conifer forest",
          MIXED: "mixed forest", FIELD: "field", MEADOW: "meadow", PARK: "park", SPORTS: "sports",
-         CEMETERY: "cemetery", BARE: "bare"}
+         CEMETERY: "cemetery", BARE: "bare", PEDESTRIAN: "pedestrian zone", SHORE: "shore",
+         RIVER: "river", SHALLOW: "shallow water", PAVEMENT: "pavement"}
 FOREST_CLASSES = (FOREST, CONIFER, MIXED)
 
 
@@ -38,6 +42,8 @@ def classify(nutzart: str, bez: str | None) -> int:
     """Map ALKIS land use (type and designation) to a ground class."""
     bez = bez or ""
     if nutzart == "Straßenverkehr":
+        if "Fußgängerzone" in bez:
+            return PEDESTRIAN
         return VERGE if "Begleitfläche" in bez else ROAD
     if nutzart == "Weg":
         return VERGE if "Begleitfläche" in bez else PATH
@@ -45,8 +51,10 @@ def classify(nutzart: str, bez: str | None) -> int:
         return PARKING if "Parkplatz" in bez else SQUARE
     if nutzart in ("Bahnverkehr", "Flugverkehr"):
         return RAIL if nutzart == "Bahnverkehr" else SQUARE
-    if nutzart in ("Fließgewässer", "Stehendes Gewässer", "Schiffsverkehr", "Hafenbecken", "Meer"):
+    if nutzart in ("Fließgewässer", "Stehendes Gewässer", "Hafenbecken", "Meer"):
         return WATER
+    if nutzart == "Schiffsverkehr":  # "Hafenanlage (Landfläche)": the quay and its yard
+        return BUILT
     if nutzart == "Wald":
         return CONIFER if bez == "Nadelholz" else (MIXED if "Nadel" in bez else FOREST)
     if nutzart == "Gehölz":
@@ -73,7 +81,7 @@ def _gpkg_wkb(blob: bytes) -> bytes:
 
 def load(data_dir: Path, key: str = "05314000") -> tuple[np.ndarray, np.ndarray]:
     """Land-use polygons and their classes for one municipality (cached as WKB)."""
-    cache = data_dir / "gru" / f"landuse_{key}.npz"
+    cache = data_dir / "gru" / f"landuse_{key}_v2.npz"
     if cache.exists():
         with np.load(cache, allow_pickle=False) as z:
             return shapely.from_wkb(z["wkb"]), z["cls"]

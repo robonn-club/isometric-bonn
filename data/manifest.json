@@ -2241,6 +2241,15 @@
       "sha256": "3d3c4a0dbac0f8fe6486a7e8352c436b9dd3b6b3e65c11675c5e48c0ef5b3196",
       "fetched": "2026-11-11"
     },
+    "axes_bonn_v1.npz": {
+      "product": "basis-dlm",
+      "url": "https://www.opengeodata.nrw.de/produkte/geobasis/lm/akt/basis-dlm/basis-dlm_EPSG25832_Shape.zip",
+      "size": 927429,
+      "timestamp": "Wed, 18 Nov 2026 00:10:36 GMT",
+      "licence": "dl-de/zero-2-0 (confirm from metadata)",
+      "sha256": "107133b9ca2bc5662ae9bc52bab7f3f81a9cb073cd8f7fdb60a4df21fad97cc9",
+      "fetched": "2026-12-15"
+    },
     "dgm1_32_359_5611_1_nw_2021.tif": {
       "product": "dgm1",
       "url": "https://www.opengeodata.nrw.de/produkte/geobasis/hm/dgm1_tiff/dgm1_tiff/dgm1_32_359_5611_1_nw_2021.tif",

@@ -34,7 +34,7 @@ def test_one_tile_alone_matches_the_window(tmp_path):
     a = dict(np.load(tmp_path / "seam" / "layers.npz"))
     b = dict(np.load(FULL / "layers.npz"))
     sl = (slice(512 * j, 512 * j + 512), slice(512 * i, 512 * i + 512))
-    for k in ("mat", "depth", "shadow", "photo"):
+    for k in ("mat", "depth", "shadow", "photo", "span", "track"):
         assert np.array_equal(a[k], b[k][sl]), k
     # Same buildings at the same pixels (indices differ, so compare their IDs).
     ida = np.where(a["bld"] >= 0, a["bld_gmlid"][np.maximum(a["bld"], 0)], "")

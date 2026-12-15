@@ -21,7 +21,12 @@ ramps:
   marking: ["#AEB5B1", "#DCE0D8", "#F2F3EC"]
   path:    ["#7E7766", "#968F7A", "#AFA78F", "#C6BEA4", "#DAD2B8"]
   plaza:   ["#7F8587", "#989D9D", "#B1B4B0", "#C9CBC4", "#DEDFD7"]
-  ballast: ["#463F39", "#58504A", "#6B625A", "#7F756B"]
+  pavement: ["#848C8D", "#9DA4A2", "#B7BCB7"]   # along the streets; the last step is the kerb
+  track:   ["#39322C", "#625244"]               # a railway track's bed and its sleepers
+  shore:   ["#8E8672", "#A89F88", "#BFB69D", "#D3CBB3", "#E4DDC8"]   # the Rhine's gravel banks
+  bank:    ["#1D4257"]                          # the line where the Rhine meets its bank
+  limit:   ["#31424E"]                          # the city limit in mid-river
+  ballast: ["#463F39", "#645B52", "#7A7066", "#8F857A"]
   rail:    ["#8C959A", "#B9C0C3"]
   forest_floor: ["#1E2B1D", "#283723", "#33442B", "#405233"]
   crop:    ["#557638", "#698B45", "#7FA055", "#97B467", "#B0C67C"]

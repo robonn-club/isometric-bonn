@@ -46,6 +46,25 @@ render:
   deck_max_ndvi: 0.1     # and clearly not plants
   deck_max_rough: 0.6    # and flat (metres of local height variation); crowns in shade are rough
   deck_thickness: 1.5     # decks float as slabs this thick, so the river stays visible underneath
+  # Roads and railways (ways.py): surveyed axes and edges; these fill in what is not recorded
+  lane_m: 3.25            # a lane, where the road's own width is not recorded (local streets)
+  pavement_max_m: 2.5     # pavement along the street's edge, outside the carriageway ...
+  pavement_min_m: 1.0     # ... where at least this much is left for it
+  road_green_min_m2: 40   # planted strips inside the road area, from this size
+  track_spacing_m: 4.0    # between the middles of two railway tracks ...
+  tram_spacing_m: 3.0     # ... and of two tram tracks
+  sleeper_spacing_m: 1.6  # wider than real (0.6 m), so single sleepers can be seen
+  rail_width_m: 0.42      # about one pixel
+  # The Rhine's banks (shore.py): the photo's waterline, and what stands in the river
+  shore_max_infrared: 80  # water in the photo's infrared: the Rhine is at 10 to 30, gravel at 100 to 200
+  shore_max_m: 150        # dry river bed this far from the cadastre's bank, and no further
+  shore_min_rise_m: 0.5   # ground this far above the river's level is bank, even in shadow
+  shore_smooth_m: 2.5     # the bank line follows the majority of cells within this width
+  shore_shallow_m: 3.0    # water this close to the bank is drawn one step lighter
+  bridge_lamp_inset_m: 1.5  # lamps stand this far in from a bridge's long edges
+  boat_min_height_m: 0.8  # boats: raised this far above the water ...
+  boat_min_area_m2: 25    # ... and of this size
+  boat_max_area_m2: 2500
   # Churches (churches.py): the towers LoD2 lacks, from the height model, and a cross on top
   tower_min_excess: 6     # metres above the church's own LoD2 roof
   tower_min_rise: 5       # metres above the highest point LoD2 has for that church
@@ -105,6 +124,10 @@ look:
     church_step: 3         # churches' slate-blue roofs: a fixed step, then the sun per slope
   road:
     asphalt_luma: [40, 130]  # photo brightness spread over the asphalt ramp (after a 5 px median)
+  shore:
+    luma: [80, 200]          # photo brightness spread over the gravel ramp
+    line_px: 2               # the dark line along the Rhine's bank
+    limit_px: 3              # the line where the city ends in mid-river
   solar:
     max_luma: 48             # very dark, blue-tinted pixels on a sunlit roof slope are solar panels
     min_blue: 25             # (the photo is cool overall, so slate alone is not enough)

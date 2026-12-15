@@ -25,7 +25,7 @@ import shapely
 from scipy import ndimage
 
 from . import cars as carsmod
-from . import churches, citygml, dormers, lamps, landuse, trees
+from . import churches, citygml, dlm, dormers, lamps, landuse, shore, trees, ways
 from .fetch import local_file
 from .projection import SUBPIXEL, Camera, sun_vector, tile_window
 from .rasterize import rasterize
@@ -207,10 +207,10 @@ def _side_normals(tri):
     return n / (np.linalg.norm(n, axis=1, keepdims=True) + 1e-12)
 
 
-def markings(dop, lu, ndom, cfg):
+def markings(dop, lu, ndom, cfg, span=None):
     """Road markings, crossings and rails: bright lines thinner than about a metre, on the
-    photo's own grid, on roads, squares, car parks, sports grounds and rail. A white car is a
-    wide blob and drops out."""
+    photo's own grid, on carriageways, bridges (`span`), squares, car parks and sports
+    grounds. A white car is a wide blob and drops out."""
     a = dop.data.astype(np.float32)
     luma = 0.299 * a[..., 0] + 0.587 * a[..., 1] + 0.114 * a[..., 2]
     rows, cols = luma.shape
@@ -219,7 +219,9 @@ def markings(dop, lu, ndom, cfg):
     ri = np.clip(np.floor((ndom.n0 - n) / ndom.res).astype(np.int64), 0, lu.shape[0] - 1)
     ci = np.clip(np.floor((e - ndom.e0) / ndom.res).astype(np.int64), 0, lu.shape[1] - 1)
     cls = lu[ri[:, None], ci[None, :]]
-    paved = np.isin(cls, [landuse.ROAD, landuse.PARKING, landuse.SQUARE, landuse.SPORTS, landuse.RAIL])
+    paved = np.isin(cls, [landuse.ROAD, landuse.PARKING, landuse.SQUARE, landuse.SPORTS])
+    if span is not None:
+        paved |= span[ri[:, None], ci[None, :]]
     bright = (luma > cfg["mark_luma"]) & paved
     thin = bright & ~ndimage.binary_opening(bright, structure=np.ones((3, 3), bool))
     lab, n_ = ndimage.label(thin, structure=np.ones((3, 3), bool))
@@ -327,24 +329,34 @@ def build_layers(area: dict, style: dict, data_dir: Path, out_dir: Path, log=pri
     ee, nn, ground, tree_h, veg, water_ir, deck_h, gpx = height_mesh(ndom, dgm, dop, foot, cfg)
     lu_polys, lu_cls = landuse.load(data_dir)
     lu = landuse.raster(lu_polys, lu_cls, ndom.e0, ndom.n0, ndom.res, ndom.data.shape)
+    # The Rhine: its waterline, boats and bridge lamps; plants standing in the water go.
+    river, fleet, bridge_lamp = shore.window(data_dir, tiles, cfg, ndom.e0, ndom.n0, ndom.data.shape, clip)
+    code = river & shore.CODE
+    lone = (river & shore.LONE) > 0
+    veg = veg & ~lone
+    tree_h = np.where(lone, 0.0, tree_h)
     hint = trees.conifer_hint(lu, gpx, landuse.FOREST_CLASSES, landuse.CONIFER, landuse.MIXED)
     crown_h, crown_lab, crown_info = trees.crowns(tree_h, veg, hint, ndom.e0, ndom.n0, ndom.res, cfg, photo=gpx)
     ch, c_cells, c_sub = trees.canopy_surface(crown_h, crown_lab, crown_info)
     zc = ground + ch
     deck_h = np.where(np.isin(lu, [landuse.ROAD, landuse.RAIL, landuse.WATER, landuse.VERGE, landuse.PATH,
-                                    landuse.SQUARE, landuse.PARKING]), deck_h, 0.0)
+                                    landuse.SQUARE, landuse.PARKING, landuse.PEDESTRIAN]) & (code == shore.LAND),
+                      deck_h, 0.0)  # over the Rhine, LoD2 has the bridges and the rest are ships
     dh, d_cells = deck_surface(deck_h, cfg)
     zd = ground + dh
     e_flat, n_flat = ee.ravel(), nn.ravel()
     allowed = [landuse.ROAD, landuse.PARKING, landuse.SQUARE, landuse.BUILT, landuse.VERGE]
     found = carsmod.detect(ndom.data, veg, foot, deck_h, lu, allowed, gpx, ee, nn, ndom.res, cfg)
     car_tri, car_sub = carsmod.geometry(found, dgm.bilinear(found["e"], found["n"]) if len(found) else 0.0)
+    boat_tri, boat_sub = shore.boat_geometry(fleet)
     trunk_tri = trees.trunks(crown_info, ee, nn, ground, cfg)
     # Street lamps, standing on the ground, or on a bridge's deck where one spans the road.
     lamp_en = lamp_positions(data_dir, tiles, cfg, (e0, n0, e1, n1), clip)
     lr = np.clip(np.floor((ndom.n0 - lamp_en[:, 1]) / ndom.res).astype(np.int64), 0, deck_h.shape[0] - 1)
     lc = np.clip(np.floor((lamp_en[:, 0] - ndom.e0) / ndom.res).astype(np.int64), 0, deck_h.shape[1] - 1)
     lamp_z = dgm.bilinear(lamp_en[:, 0], lamp_en[:, 1]) + deck_h[lr, lc] if len(lamp_en) else np.zeros(0)
+    lamp_en = np.concatenate([lamp_en, bridge_lamp[:, :2]])
+    lamp_z = np.concatenate([lamp_z, bridge_lamp[:, 2]])
     lamp_tri, lamp_sub = lamps.geometry(lamp_en[:, 0], lamp_en[:, 1], lamp_z, cfg)
     log(f"{len(crown_info['top'])} tree crowns, {len(found)} cars, {len(lamp_en)} lamps "
         f"({time.time() - t_start:.0f} s)")
@@ -360,9 +372,10 @@ def build_layers(area: dict, style: dict, data_dir: Path, out_dir: Path, log=pri
     tree_tris = mesh_triangles(zc, c_cells)
     deck_tris = mesh_triangles(zd, d_cells)
     smap = ShadowMap(
-        np.concatenate([b["tri"][cast_b], verts(tree_tris, zc), verts(deck_tris, zd), trunk_tri, car_tri]),
+        np.concatenate([b["tri"][cast_b], verts(tree_tris, zc), verts(deck_tris, zd), trunk_tri, car_tri,
+                        boat_tri]),
         np.concatenate([b["tri_bld"][cast_b], np.full(len(tree_tris), -2), np.full(len(deck_tris), -3),
-                        np.full(len(trunk_tri), -2), np.full(len(car_tri), -4)]),
+                        np.full(len(trunk_tri), -2), np.full(len(car_tri), -4), np.full(len(boat_tri), -4)]),
         sun, bounds_points(e0, n0, e1, n1, zlo, zhi), cfg["shadow_texel_m"])
     del tree_tris, deck_tris
     # Water: the cadastre's water bodies, plus small ponds the infrared finds in parks and
@@ -373,7 +386,14 @@ def build_layers(area: dict, style: dict, data_dir: Path, out_dir: Path, log=pri
     pts = np.stack([e_flat[cand], n_flat[cand], ground.ravel()[cand]], 1)
     water_ir = water_ir.copy()
     water_ir.ravel()[cand[smap.query(pts, -1, cfg["shadow_bias_m"], cfg["shadow_bias_m"])]] = False
-    water = ((lu == landuse.WATER) | finish_water(water_ir, ndom.res, cfg["water_min_area_m2"])) & (deck_h <= 0)
+    still = ((lu == landuse.WATER) & (code == shore.LAND)) | finish_water(water_ir, ndom.res, cfg["water_min_area_m2"])
+    afloat = np.isin(code, (shore.OPEN, shore.SHALLOW)) & (lu == landuse.WATER)
+    water = (still & (deck_h <= 0)) | afloat
+    # The finer ground classes, from the measured banks and streets.
+    lu = np.where((lu == landuse.WATER) & (code == shore.SHORE), landuse.SHORE, lu)
+    street = ways.window(data_dir, tiles, cfg, ndom.e0, ndom.n0, ndom.data.shape)
+    lu = np.where((lu == landuse.ROAD) & (street == ways.PAVEMENT), landuse.PAVEMENT, lu)
+    lu = np.where((lu == landuse.ROAD) & (street == ways.GREEN), landuse.VERGE, lu).astype(np.uint8)
     del pts, cand
     log(f"shadow map and water ({time.time() - t_start:.0f} s)")
 
@@ -391,7 +411,13 @@ def build_layers(area: dict, style: dict, data_dir: Path, out_dir: Path, log=pri
     wv = water.astype(np.int8)
     water_cell = (wv[:-1, :-1] + wv[:-1, 1:] + wv[1:, 1:] + wv[1:, :-1]) >= 3
     g_water = np.tile(water_cell[g_cells], 2)
-    g_sub = np.tile(lu[:-1, :-1][g_cells], 2)
+    corners = lambda a: (a[:-1, :-1], a[:-1, 1:], a[1:, 1:], a[1:, :-1])  # noqa: E731
+    in_river = np.logical_or.reduce(corners(afloat))
+    deep = np.logical_and.reduce(corners(afloat & (code == shore.OPEN)))
+    w_sub = np.where(in_river, np.where(deep, landuse.RIVER, landuse.SHALLOW), landuse.WATER)
+    g_class = lu[:-1, :-1]
+    g_class = np.where(in_river & (g_class == landuse.WATER), landuse.SHORE, g_class)  # half a cell of bank
+    g_sub = np.tile(np.where(water_cell, w_sub, g_class)[g_cells], 2)
     vx, vy = cam.screen(ee, nn, zc)
     c_in = keep_inside(c_cells & cells_in_window(vx, vy, ox, oy, w, h))
     c_tris = mesh_triangles(zc, c_in)
@@ -403,6 +429,7 @@ def build_layers(area: dict, style: dict, data_dir: Path, out_dir: Path, log=pri
     if clip is not None and len(found):
         inside_car = np.repeat(shapely.contains_xy(clip, found["e"], found["n"]), 20)  # 20 triangles a car
         car_tri, car_sub = car_tri[inside_car], car_sub[inside_car]
+    car_tri, car_sub = np.concatenate([car_tri, boat_tri]), np.concatenate([car_sub, boat_sub])
     if clip is not None and len(trunk_tri):
         tc = trunk_tri.mean(1)
         inside_t = shapely.contains_xy(clip, tc[:, 0], tc[:, 1])
@@ -430,7 +457,7 @@ def build_layers(area: dict, style: dict, data_dir: Path, out_dir: Path, log=pri
                           np.where(g_water, WATER, GROUND), np.full(len(ctri), TREE),
                           np.full(len(dtri), DECK), np.full(len(trunk_tri), TRUNK),
                           np.full(len(car_tri), CAR), np.full(len(lamp_tri), LAMP)]).astype(np.uint8)
-    sub = np.concatenate([np.zeros(len(btri), np.uint8), np.where(g_water, landuse.WATER, g_sub),
+    sub = np.concatenate([np.zeros(len(btri), np.uint8), g_sub,
                           c_tri_sub, np.zeros(len(dtri) + len(trunk_tri), np.uint8), car_sub,
                           lamp_sub]).astype(np.uint8)
     n_mesh = len(tri) - len(btri)
@@ -481,8 +508,24 @@ def build_layers(area: dict, style: dict, data_dir: Path, out_dir: Path, log=pri
     wall_u, wall_h, wall_len = wall_coords(b, poly, tid, hit & (px_mat == WALL), we, wn, wz)
 
     roof_rgb, roof_luma, roof_ndvi, roof_cells = roof_stats(b, dop, smap, cfg)
-    mark = markings(dop, lu, ndom, cfg)
-    on_ground = hit & (px_mat == GROUND)
+    # Bridges (LoD2 has them as structures): what lies on top, and the tracks, pixel by pixel.
+    is_span = np.append(shore.is_bridge(b["bld_function"]), False)
+    span = hit & (px_mat == ROOF) & is_span[px_bld] & (np.abs(px_n[..., 2]) > 0.6)
+    if span.any():
+        px_sub[span] = ways.bridge_floor(data_dir, we[span], wn[span], cfg)
+    deck = hit & (px_mat == DECK) & (np.abs(px_n[..., 2]) > 0.6)
+    flat = hit & (px_mat == GROUND)
+    track = np.zeros(hit.shape, dtype=np.uint8)
+    for where, level in ((span, (ways.BRIDGE_TOP,)), (deck, (dlm.ON_BRIDGE,)), (flat, (dlm.ON_GROUND,)),
+                         (flat & (px_sub == landuse.RAIL), (dlm.ON_BRIDGE,))):
+        if where.any():
+            got = ways.track_code(*ways.nearest_track(data_dir, we[where], wn[where], cfg, level), cfg)
+            track[where] = np.maximum(track[where], got)
+    ground_tri = b["tri"][b["tri_kind"] == citygml.KIND_GROUND]
+    spans = footprint_mask(ground_tri[is_span[b["tri_bld"][b["tri_kind"] == citygml.KIND_GROUND]]],
+                           ndom.e0, ndom.n0, ndom.res, ndom.data.shape)
+    mark = markings(dop, lu, ndom, cfg, spans)
+    on_ground = flat | (span & (px_sub == landuse.ROAD))
     px_mark = np.zeros(hit.shape, dtype=bool)
     px_mark[on_ground] = mark[dop.index(we[on_ground], wn[on_ground])]
 
@@ -512,7 +555,7 @@ def build_layers(area: dict, style: dict, data_dir: Path, out_dir: Path, log=pri
     px_bld = np.where(px_bld >= 0, remap[np.maximum(px_bld, 0)], -1).astype(np.int32)
     np.savez_compressed(
         out / "layers.npz",
-        mat=px_mat, bld=px_bld, sub=px_sub, mark=px_mark, facet=px_facet, normal=px_n.astype(np.float32),
+        mat=px_mat, bld=px_bld, sub=px_sub, mark=px_mark, span=span, track=track, facet=px_facet, normal=px_n.astype(np.float32),
         depth=np.where(hit, depth - cam.depth(e_ref, n_ref, 0.0), np.inf).astype(np.float32),
         world=np.stack([we - e_ref, wn - n_ref, wz], -1).astype(np.float32),
         photo=photo.astype(np.uint8), shadow=shadow, agl=agl.astype(np.float32),

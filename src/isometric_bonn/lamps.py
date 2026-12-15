@@ -3,7 +3,7 @@
 Bonn publishes no lamp positions that we found, so the map places them: one every
 `lamp_spacing_m` along each edge of the road land use (ALKIS Nutzung "Straßenverkehr"), set
 `lamp_inset_m` into the road from its edge, where the pavement is. A lamp that would stand
-in or against a building is dropped.
+in or against a building is dropped, and motorways get none.
 
 Lamps are decided once per 1 km tile and cached, like the dormers, so every window that
 shows a lamp draws it in the same place. A lamp belongs to the tile it stands in; near a
@@ -23,10 +23,10 @@ from pathlib import Path
 import numpy as np
 import shapely
 
-from . import citygml, landuse
+from . import citygml, dlm, landuse
 from .fetch import local_file
 
-VERSION = 1      # bump when the placement changes, so cached tables are rebuilt
+VERSION = 2      # bump when the placement changes, so cached tables are rebuilt
 CFG_KEYS = ("lamp_spacing_m", "lamp_inset_m", "lamp_min_edge_m", "lamp_building_gap_m")
 POLE, HEAD = 0, 1  # subtypes of the lamp triangles
 REACH_M = 60.0     # roads this far beyond the tile still shape its edges
@@ -82,8 +82,20 @@ def tile_table(data_dir: Path, te: int, tn: int, cfg: dict) -> dict[str, np.ndar
     box = shapely.box(te * 1000.0, tn * 1000.0, te * 1000.0 + 1000, tn * 1000.0 + 1000)
     tree = shapely.STRtree(polys)
     idx = tree.query(box.buffer(REACH_M), predicate="intersects")
-    roads = [polys[i] for i in idx if cls[i] == landuse.ROAD]
-    return {"en": place(roads, _footprints(data_dir, te, tn), box, cfg)}
+    roads = [polys[i] for i in idx if cls[i] in (landuse.ROAD, landuse.PEDESTRIAN)]
+    en = place(roads, _footprints(data_dir, te, tn), box, cfg)
+    return {"en": en[~on_motorway(dlm.load(data_dir), en)]}
+
+
+def on_motorway(axes, en) -> np.ndarray:
+    """Positions whose nearest road axis (within 25 m) is a motorway, which has no lamps."""
+    if len(en) == 0:
+        return np.zeros(0, dtype=bool)
+    tree = shapely.STRtree(axes["road_lines"])
+    (i, k), _ = tree.query_nearest(shapely.points(en), max_distance=25.0, return_distance=True, all_matches=False)
+    out = np.zeros(len(en), dtype=bool)
+    out[i] = axes["road_class"][k] == dlm.MOTORWAY
+    return out
 
 
 def _footprints(data_dir: Path, te: int, tn: int):

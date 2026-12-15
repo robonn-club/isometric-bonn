@@ -106,11 +106,11 @@ def tile_names(level_dir: Path) -> set[tuple[int, int]]:
     return out
 
 
-def build_pyramid(root: Path, log=print, keep=(), keep_levels: int = 2) -> int:
+def build_pyramid(root: Path, log=print, keep=None) -> int:
     """Zoomed-out levels root/1, root/2, ... from root/0, until one tile holds everything.
 
-    The colours in `keep` win their blocks (see halve) down to level `keep_levels`: at half
-    and quarter size a cross still reads as one; further out it would only be gold dust.
+    keep: a function of the level to be halved (0 is full size) that names the colours that
+    win their blocks there (see halve), such as style.kept.
     """
     level = 0
     while True:
@@ -126,7 +126,7 @@ def build_pyramid(root: Path, log=print, keep=(), keep_levels: int = 2) -> int:
                     if child in names:
                         im = np.asarray(Image.open(root / str(level) / f"{child[0]}_{child[1]}.webp").convert("RGBA"))
                         canvas[dy * TILE:(dy + 1) * TILE, dx * TILE:(dx + 1) * TILE] = im
-            save_tile(halve(canvas, keep if level < keep_levels else ()), root / str(level + 1) / f"{px}_{py}.webp")
+            save_tile(halve(canvas, keep(level) if keep else ()), root / str(level + 1) / f"{px}_{py}.webp")
         log(f"level {level + 1}: {len(parents)} tiles")
         level += 1
 
