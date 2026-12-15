@@ -6,7 +6,8 @@ laptop. A project of [Robonn](https://robonn.de).
 ## [Open the map →](https://robonn-club.github.io/isometric-bonn/)
 
 Drag to move, scroll or pinch to zoom, and press 0 to see the whole city: 141 km² at 2.8 pixels per
-metre, with buildings, trees and church towers placed from measured data.
+metre, with buildings, trees and church towers placed from measured data. Rain, snow, fog and
+cloud shadows show the weather over Bonn now.
 
 ## Run it
 
@@ -23,5 +24,6 @@ and status: [building-plan.md](building-plan.md).
 ## Credits and licences
 
 The map's menu carries a short credit; the full credits are here. Data: Geobasis NRW, under Datenlizenz
-Deutschland Zero 2.0 ([sources and licence status](SOURCES.md)). The idea follows Isometric NYC.
+Deutschland Zero 2.0 ([sources and licence status](SOURCES.md)). Weather: based on data from
+Deutscher Wetterdienst, averaged over Bonn (CC BY 4.0). The idea follows Isometric NYC.
 Code: [MIT](LICENSE). Map images and sprites: [CC BY 4.0](LICENSE-ART).

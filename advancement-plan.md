@@ -106,13 +106,19 @@ Bonn knows where every window is.
 
 A browser request to a weather API would hand each visitor's address to a third party. Instead, a
 small repository, `robonn-club/isometric-bonn-live`, runs a scheduled GitHub Action every
-30 minutes. It reads robots.txt, then DWD's observation file for Köln/Bonn (station 10513, CC BY
-4.0), and publishes `weather.json` on its own Pages site.
+15 minutes. It reads robots.txt, then two DWD files (CC BY 4.0), and publishes `weather.json` on
+its own Pages site.
+
+- **Two sources, because one is too slow.** The station at Köln/Bonn (10513) reports hourly and
+  40 minutes late, so it gives fog, clouds, wind and temperature. Rain and snow come from the
+  radar composite RY, which is new every 5 minutes.
 
 - **Why a separate repository.** Publishing from the map's repository would redeploy the 286 MB
-  site every 30 minutes.
-- **Effects.** A canvas layer draws rain, fog, drifting cloud shadows and snow from DWD's
-  present-weather code. The menu switches between "live" and "clear".
+  site every 15 minutes.
+- **Effects.** A canvas layer draws rain, fog, drifting cloud shadows and snow. The menu
+  switches between "live" and "clear".
+- **Two choices (Kaya, 2026-12-15).** An overcast sky leaves the map as bright as before. Snow
+  means falling flakes, and the ground stays green.
 - **Credit and privacy.** The credits name DWD. The privacy page gains one line, since visitors
   fetch only from robonn-club.github.io.
 
@@ -173,7 +179,7 @@ tiles that show almost only plants brings them to about 0.91 GB.
 |---|---|---|
 | The palette swap misses colours | compare decoded tiles with the palette in a test | store tiles as indexed PNG |
 | Four directions outgrow 1 GB | measured 2026-12-14: about 1.15 GB, 0.91 GB thinned | thin plant-only tiles, then a host decision |
-| DWD changes its file format | the Action fails loudly and keeps the last JSON | fix the parser |
+| DWD changes its file format | the script refuses the file, the last good values stay, and a daily check fails | fix the parser |
 | A stage grows the site past 1 GB | measure the site size after each stage | drop zoom levels, or stop the stage |
 
 ## Sources

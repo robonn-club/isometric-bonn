@@ -49,15 +49,31 @@ bottom-left corner and one small Impressum link in the bottom-right.
   zoom; double-click zooms in, and 0 shows the whole city. Zoom glides through any scale and rests
   on a whole pixel scale, so pixels stay crisp.
 - **Links.** At rest the address shows the view as `#e,n,scale`, in EPSG:25832 metres at 60 m
-  above sea level, with `,day` or `,night` when the light is fixed. Opening such a link shows
-  the same pixels.
-- **Menu.** It holds search, the light (auto, day or night), "Save picture of this view" (a PNG
-  with a credit line), a list of places by district for keyboard and screen-reader users, and
-  the data credit.
+  above sea level, with `,day` or `,night` when the light is fixed and `,clear` when the weather
+  is off. Opening such a link shows the same pixels.
+- **Menu.** It holds search, the light (auto, day or night), the weather (live or clear), "Save
+  picture of this view" (a PNG with a credit line), a list of places by district for keyboard
+  and screen-reader users, and the data credit.
 - **Night.** On auto, the page computes the sun's height over Bonn and blends from day to night
   while the sun sinks from 6° above the horizon to 6° below. Night is a colour swap of the same
   tiles: `palette.json` gives each tile colour its night colour and the colour of its lit twin
   (`src/isometric_bonn/night.py`; settings under `look.night` in `style/style.yaml`).
+- **Weather.** The page loads `/isometric-bonn-live/weather.json` when it opens and every
+  10 minutes. The repository
+  [isometric-bonn-live](https://github.com/robonn-club/isometric-bonn-live) makes that file from
+  DWD's radar and the station at Köln/Bonn airport. Without it the map is clear.
+
+| Weather | Shown when | What the map draws |
+|---|---|---|
+| Rain, sleet, snow | a quarter of Bonn is wet on the radar, at most 1 hour old | streaks or flakes: the rate sets how many, the wind how slanted |
+| Fog, mist | visibility under 1 km, under 3 km | a pale veil in three bands, darker at night |
+| Clouds | 15 to 85% cover | soft shadows that cross the map with the measured wind, by day only |
+| Overcast | 85% cover and more | nothing: the map stays bright |
+
+The weather has its own canvas above the tiles, at half the screen's resolution. It paints 30
+times a second for rain and snow, 10 times for clouds and fog, and never in clear weather or a
+hidden tab. Visitors who ask for reduced motion get a still picture. Station values older than
+3 hours are ignored.
 
 Search reads `search.json`, which `src/isometric_bonn/search.py` builds next to the page from the
 cadastre GeoPackage and the LoD2 cache. It holds districts, streets, named places and public
@@ -85,7 +101,7 @@ the full download, which `isobonn city bonn` repeats by itself.
 Once per repository: Settings → Pages → Build and deployment → Source: **GitHub Actions**. The
 site then lives at https://robonn-club.github.io/isometric-bonn/: the map at the root and the
 three-look comparison at `/poppelsdorf/`, which the map page does not link.
-It loads nothing from other hosts and stays below Pages' 1 GB limit (one render is about 290 MB).
+It loads nothing from other hosts (the weather file lies on the same one) and stays below Pages' 1 GB limit (one render is about 290 MB).
 To go back to an earlier render, run the workflow with that release's tag.
 
 ## Change the look
@@ -100,7 +116,10 @@ rendered images, so a re-render keeps them.
 
 1. **Fetch.** LoD2 buildings, DGM1 ground heights, nDOM50 heights above ground and the DOP10
    aerial photo from [OpenGeodata.NRW](https://www.opengeodata.nrw.de/produkte/geobasis/).
-2. **Model.** Roofs and walls from LoD2. The ground as a 0.5 m height mesh, classed by the
+2. **Model.** Roofs and walls from LoD2. Where a roof corner stands more than 5 m above its own
+   roof and above all the height model saw, it comes down (`mend.py`); masts and churches stay.
+   A height the data leaves out comes from the building's own corners.
+   The ground as a 0.5 m height mesh, classed by the
    cadastre's land use: road, path, square, car park, rail, water, forest (broadleaf, conifer,
    mixed), field, meadow, park, sports ground, cemetery. Trees are single crowns: tops are found in
    nDOM50 where the photo's infrared says plants, the canopy is split between them at its saddles,
@@ -154,6 +173,7 @@ style/          camera, sun, colour rules (style.yaml) and the palette (palette.
 src/isometric_bonn/
   fetch.py      downloads with robots.txt, manifest       geo.py        lat/lon to EPSG:25832
   citygml.py    LoD2 to triangles, no addresses           rasters.py    DGM1, nDOM50, DOP10 grids
+  mend.py       lowers roof corners at wrong heights
   projection.py camera and the global pixel grid          rasterize.py  the NumPy rasteriser
   scene.py      data layers, shadows, water               sun.py        sun from the photo's shadows
   trees.py      single crowns and their colours           churches.py   towers LoD2 lacks, crosses

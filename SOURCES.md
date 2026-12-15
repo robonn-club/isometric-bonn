@@ -24,6 +24,29 @@ Basis-DLM and the cadastre still needs a person to read it on the products' page
 [Datenlizenz Deutschland – Zero – Version 2.0](https://www.govdata.de/dl-de/zero-2-0). It sets no
 conditions, so a credit is optional; the map credits Geobasis NRW anyway.
 
+### The live weather comes from Deutscher Wetterdienst
+
+The page reads one small file, `weather.json`, from the club's repository
+[isometric-bonn-live](https://github.com/robonn-club/isometric-bonn-live), which renews it every
+15 minutes. Visitors' browsers never contact DWD. No weather enters the rendered tiles.
+
+| Product | What we take from it | File | New every | Licence |
+| --- | --- | --- | --- | --- |
+| Radar composite RY | Precipitation rate over Bonn's 156 cells of 1 km² each | `raa01-ry_10000-latest-dwd---bin.hdf5` | 5 minutes | CC BY 4.0 |
+| Station report Köln/Bonn (10513) | Weather code, cloud cover, visibility, temperature, wind | `10513-BEOB.csv` | hour | CC BY 4.0 |
+
+The licence asks for a credit, and for a note that we changed the data: "Based on data from
+Deutscher Wetterdienst, averaged over Bonn". The menu and every saved picture that shows weather
+carry the credit. DWD's terms: [legal notice](https://www.dwd.de/EN/service/legal_notice/legal_notice.html).
+
+### A few roof corners are put right
+
+In 15 buildings, the LoD2 data has a roof corner 5 to 68 m too high, and the walls follow it up.
+The height model shows nothing there, so `mend.py` lowers those corners to the rest of the roof.
+
+About one building in nine has no height in the data. `citygml.py` takes it from the building's own
+model, as its highest minus its lowest corner. Published heights match that within 1 m for 99.9% of buildings.
+
 ### The Rhine shows the water level of the photo's day
 
 The bank is the waterline in the aerial photo of 2025-05-01. The cadastre's river runs higher up
@@ -53,6 +76,7 @@ the photo shows; they are drawn as simple boats.
 The downloader reads each host's robots.txt before the first request and obeys it for its own
 User-Agent and, when run from a Claude Code session, for Claude's agents too.
 `www.opengeodata.nrw.de` serves an empty robots.txt (read 2026-11-11), so nothing is disallowed.
+`opendata.dwd.de` has none (checked 2026-12-15); the weather script looks again before each download.
 Downloads run one at a time.
 
 ## Credit
