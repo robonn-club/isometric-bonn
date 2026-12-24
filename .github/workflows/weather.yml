@@ -2,8 +2,12 @@ name: Weather
 
 # Every hour: fetch DWD's weather for Bonn and put it on the branch `weather`, which
 # holds one file, weather.json. Each run replaces that branch's single commit, so no history
-# grows and the map's site is not deployed again. GitHub starts scheduled runs late at busy
-# times, above all at the full hour, so this one starts at minute 5.
+# grows and the map's site is not deployed again.
+#
+# GitHub drops most scheduled runs: this one came every 3 to 11 hours (2026-12-16 to 24). So
+# each run waits and then starts the next one. The schedule only starts the chain, and starts
+# it again if it ever breaks. The wait is the timer of the environment `hourly`, which uses no
+# runner. An admin sets it once: Settings → Environments → hourly → Wait timer, 55 minutes.
 on:
   schedule:
     - cron: "5 * * * *"
@@ -20,7 +24,11 @@ jobs:
   weather:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    outputs:
+      started: ${{ steps.clock.outputs.started }}
     steps:
+      - id: clock
+        run: echo "started=$(date +%s)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v7
         with:
           persist-credentials: false  # only the last step gets the token
@@ -45,3 +53,35 @@ jobs:
           git add weather.json
           git commit --quiet --message "Update: weather over Bonn"
           git push --quiet --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" weather
+
+  next:
+    needs: weather
+    if: ${{ !cancelled() }}  # one failed fetch must not end the chain
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: hourly
+      deployment: false  # only the timer, no entry in the list of deployments
+    permissions:
+      actions: write  # to start the next run
+    steps:
+      - name: Start the next run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          STARTED: ${{ needs.weather.outputs.started }}
+        run: |
+          # Without the timer the runs would follow each other without a pause.
+          now=$(date +%s)
+          if [ $((now - ${STARTED:-$now})) -lt 3000 ]; then
+            echo "::warning::The environment 'hourly' has no wait timer of 55 minutes, so no next run was started."
+            exit 0
+          fi
+          # A scheduled run that waits for this one to end carries the chain on.
+          others=$(gh run list --workflow weather.yml --json databaseId,status \
+            --jq "[.[] | select(.status != \"completed\" and .databaseId != $GITHUB_RUN_ID)] | length")
+          if [ "$others" -gt 0 ]; then
+            echo "Another run is already waiting."
+          else
+            gh workflow run weather.yml --ref "$GITHUB_REF_NAME"
+          fi

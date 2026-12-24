@@ -36,12 +36,25 @@ repository does not grow, `main` stays clean, and the map's site is not deployed
 - **DWD changes a file's layout:** the script refuses to read it, so the map shows no wrong weather.
 - **The published file is out of date:** the daily check fails, and GitHub sends one mail.
 
+## Each run starts the next, because GitHub drops scheduled runs
+
+GitHub started the hourly schedule only every 3 to 11 hours (2026-12-16 to 2026-12-24). Therefore
+each run fetches the weather, waits 55 minutes and starts the next run. The schedule only starts
+this chain, and starts it again if it breaks.
+
+**An admin must set the wait once:** Settings → Environments → New environment → `hourly` → Wait
+timer → 55 minutes. The timer uses no runner while it waits. Without it, no run starts the next
+one, and only the schedule remains.
+
+**To stop the chain,** disable the workflow "Weather" on the Actions page. Cancelling a run stops it
+only until the next scheduled run.
+
 ## Four jobs run on GitHub Actions
 
 | Workflow | When | What it does |
 |---|---|---|
-| `weather.yml` | every hour | fetches both files and replaces `weather.json` on the branch `weather` |
-| `weather-check.yml` | daily | fails when the published file is out of date |
+| `weather.yml` | every hour | fetches both files, replaces `weather.json` on the branch `weather` and starts the next run |
+| `weather-check.yml` | daily | fails when the published file is too old for the map |
 | `weather-alive.yml` | 1st of the month | commits the date to `weather/alive.txt` on `main`, because GitHub stops schedules after 60 days without activity |
 | `weather-tests.yml` | when this folder changes | runs the tests |
 

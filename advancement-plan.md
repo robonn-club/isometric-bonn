@@ -112,6 +112,9 @@ scheduled GitHub Action runs every hour. It reads robots.txt, then two DWD files
   radar composite RY, which is new every 5 minutes.
 - **Why a branch.** Publishing the file inside the map's site would redeploy 294 MB every
   hour. The branch holds one file in one commit, and one repository holds everything.
+- **Each run starts the next.** GitHub started the hourly schedule only every 3 to 11 hours, so
+  the map often had no current weather. Since 2026-12-24 each run waits 55 minutes and starts the
+  next one, and the schedule only restarts a broken chain.
 - **Effects.** A canvas layer draws rain, fog, drifting cloud shadows and snow. The menu
   switches between "live" and "clear".
 - **Two choices (Kaya, 2026-12-15).** An overcast sky leaves the map as bright as before. Snow
@@ -183,6 +186,7 @@ tiles that show almost only plants brings them to about 0.91 GB.
 | The palette swap misses colours | compare decoded tiles with the palette in a test | store tiles as indexed PNG |
 | Four directions outgrow 1 GB | measured 2026-12-14: about 1.15 GB, 0.91 GB thinned | thin plant-only tiles, then a host decision |
 | DWD changes its file format | the script refuses the file, the last good values stay, and a daily check fails | fix the parser |
+| GitHub drops scheduled weather runs | a daily check fails when the map could not show the weather | each run starts the next one |
 | A stage grows the site past 1 GB | measure the site size after each stage | drop zoom levels, or stop the stage |
 
 ## Sources
