@@ -1,0 +1,18 @@
+{
+ "credit": "Based on data from Deutscher Wetterdienst, averaged over Bonn (CC BY 4.0)",
+ "radar": {
+  "time": "2026-12-26T15:25:00Z",
+  "rate_mm_h": 0.0,
+  "wet_share": 0.0,
+  "kind": "rain"
+ },
+ "station": {
+  "time": "2026-12-26T14:00:00Z",
+  "code": 1,
+  "cloud": 0.0,
+  "visibility_km": 70.5,
+  "temperature": 9.9,
+  "wind_from": 140.0,
+  "wind_km_h": 11.0
+ }
+}
