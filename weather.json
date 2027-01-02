@@ -1,0 +1,18 @@
+{
+ "credit": "Based on data from Deutscher Wetterdienst, averaged over Bonn (CC BY 4.0)",
+ "radar": {
+  "time": "2027-01-02T12:20:00Z",
+  "rate_mm_h": 0.0,
+  "wet_share": 0.0,
+  "kind": "rain"
+ },
+ "station": {
+  "time": "2027-01-02T11:00:00Z",
+  "code": 4,
+  "cloud": 100.0,
+  "visibility_km": 60.4,
+  "temperature": 3.8,
+  "wind_from": 230.0,
+  "wind_km_h": 16.0
+ }
+}
